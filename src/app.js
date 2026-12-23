@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=163';
+} from './core/gameConfig.js?v=164';
 import {
   createDefaultStats,
   nextUid,
@@ -56,8 +56,8 @@ import {
   generateScratchCardTicket,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=163';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=163';
+} from './core/gameEngine.js?v=164';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=164';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -1732,7 +1732,7 @@ function performResetGameState(toastText = '已重置进度，回到第 1 天') 
   render();
 }
 
-// All 167 item names are already concise (2~6 chars), so Compendium cards directly display def.name as the single source of truth.
+// All 169 item names are already concise (2~6 chars), so Compendium cards directly display def.name as the single source of truth.
 function formatMysteryBoxClue(itemId, fallback = '拆开盲盒') {
   const tiers = [];
   for (const t of [1, 2, 3]) {
@@ -6933,7 +6933,7 @@ function renderModalOverlay() {
       body.appendChild(heroEl);
 
       // Smart default chapter expansion: keep initial mount light (claimable + up to 2 unlocked chapters)
-      // so Lv.10 never mounts 159 filtered images simultaneously and every chapter stays 1-click expandable!
+      // so Lv.10 never mounts 161 filtered images simultaneously and every chapter stays 1-click expandable!
       const autoExpandedIds = new Set();
       for (const s of COMPENDIUM_SETS) {
         const unlockedN = s.itemIds.filter((id) => !!state.compendiumUnlocked[id]).length;
