@@ -1,7 +1,7 @@
 // Master Configuration for 《垃圾大王》 (Unified 10-Site Big Map + Lv.1~Lv.10 Progression + Real-World Value Ladder + Wealth Titles & Achievements)
 // Asset cache-buster version (kept in sync with index.html & sw.js)
-export const ASSET_VER = '?v=162';
-export const APP_VERSION_LABEL = 'v1.6.2';
+export const ASSET_VER = '?v=163';
+export const APP_VERSION_LABEL = 'v1.6.3';
 
 export const CATEGORIES = {
   paper: { id: 'paper', name: '废纸', short: '纸', color: '#d89b48' },
@@ -214,7 +214,7 @@ export const ACHIEVEMENTS = [
   {
     id: 'ach_compendium_all',
     title: '拾荒博物学家',
-    desc: '点亮全部 159 种图鉴',
+    desc: '点亮全部 161 种图鉴',
     icon: `<svg class="emblem-svg" viewBox="0 0 24 24" fill="none"><path d="M12 6.2C9.8 4.8 6.5 4.6 4 5.5V18.5C6.5 17.6 9.8 17.8 12 19.2C14.2 17.8 17.5 17.6 20 18.5V5.5C17.5 4.6 14.2 4.8 12 6.2Z" fill="#ffefc2" stroke="#6b4417" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 6.4V19" stroke="#6b4417" stroke-width="1.7"/></svg>`,
   },
 ];
@@ -755,26 +755,27 @@ export const LOCATIONS = [
       },
     ],
     weights: {
-      low_thin_flyer: 1.4,
-      low_paper_core: 1.4,
-      low_tissue_box: 1.4,
-      low_bubble_wrap: 1.4,
-      low_packing_strap: 1.4,
-      low_milktea_cup: 1.5,
-      low_bent_wire: 1.4,
-      low_foil_tray: 1.4,
-      can: 3.2,
-      bottle: 3.2,
-      cardboard: 3.0,
-      apt_picture_books: 8.6,
-      apt_floor_cardboard: 8.0,
-      apt_tv_carton: 5.8,
-      apt_pvc_pipe: 9.4,
-      apt_baby_tub: 4.8,
-      apt_bath_rack: 4.2,
-      apt_dish_rack: 5.2,
-      apt_kid_scooter: 4.8,
-      apt_window_frame: 4.6,
+      low_thin_flyer: 1.0,
+      low_paper_core: 1.0,
+      low_tissue_box: 1.0,
+      low_bubble_wrap: 1.0,
+      low_packing_strap: 1.0,
+      low_milktea_cup: 1.1,
+      low_bent_wire: 1.0,
+      low_foil_tray: 1.0,
+      can: 2.2,
+      bottle: 2.2,
+      cardboard: 2.0,
+      apt_tomato_timer: 10.5,
+      apt_picture_books: 10.0,
+      apt_floor_cardboard: 6.4,
+      apt_tv_carton: 4.4,
+      apt_pvc_pipe: 8.2,
+      apt_baby_tub: 4.5,
+      apt_bath_rack: 4.0,
+      apt_dish_rack: 5.0,
+      apt_kid_scooter: 4.6,
+      apt_window_frame: 4.5,
       apt_drying_rack: 3.8,
       apt_copper_coil: 0.95,
       apt_rice_cooker: 0.85,
@@ -888,12 +889,12 @@ export const LOCATIONS = [
       },
     ],
     weights: {
-      // Layer 1 (49.5%): Defective small wood offcut seconds (¥2.0 ~ ¥3.2)
+      // Layer 1 (46.2%): Defective small wood offcut seconds (¥2.0 ~ ¥3.2)
       wood_cat_stand: 17.5,
       wood_coaster_set: 16.5,
-      wood_luban_lock: 15.5,
-      // Layer 2 (46.9%): Solid walnut & bentwood designer home pieces
-      wood_mushroom_lamp: 8.2,
+      wood_luban_lock: 12.2,
+      // Layer 2 (50.2%): Solid walnut & bentwood designer home pieces
+      wood_mushroom_lamp: 11.5,
       wood_cactus_rack: 7.2,
       wood_headphone_stand: 6.4,
       wood_cloud_tray: 6.2,
@@ -953,27 +954,28 @@ export const LOCATIONS = [
       },
     ],
     weights: {
-      low_thin_flyer: 0.9,
-      low_paper_core: 0.9,
-      low_tissue_box: 0.9,
-      low_bubble_wrap: 0.9,
-      low_packing_strap: 0.9,
-      low_milktea_cup: 0.9,
-      low_bent_wire: 0.9,
-      low_foil_tray: 0.9,
-      can: 2.0,
-      bottle: 2.0,
-      cardboard: 1.8,
-      vil_liquor_box: 7.5,
-      vil_luxury_boxes: 7.2,
-      vil_art_albums: 7.2,
-      vil_acrylic_organizer: 8.6,
-      vil_camp_cooler: 6.4,
-      vil_hard_suitcase: 5.6,
-      vil_brass_faucet: 6.8,
-      vil_brass_candelabra: 6.4,
-      vil_tennis_rackets: 6.2,
-      vil_golf_clubs: 6.0,
+      low_thin_flyer: 0.5,
+      low_paper_core: 0.5,
+      low_tissue_box: 0.5,
+      low_bubble_wrap: 0.5,
+      low_packing_strap: 0.5,
+      low_milktea_cup: 0.5,
+      low_bent_wire: 0.5,
+      low_foil_tray: 0.5,
+      can: 1.2,
+      bottle: 1.2,
+      cardboard: 1.0,
+      vil_caviar_tin: 11.0,
+      vil_liquor_box: 10.0,
+      vil_luxury_boxes: 5.8,
+      vil_art_albums: 5.8,
+      vil_acrylic_organizer: 7.2,
+      vil_camp_cooler: 5.8,
+      vil_hard_suitcase: 4.8,
+      vil_brass_faucet: 6.6,
+      vil_brass_candelabra: 6.2,
+      vil_tennis_rackets: 6.0,
+      vil_golf_clubs: 5.8,
       vil_bbq_grill: 1.10,
       vil_bladeless_fan: 1.05,
       vil_espresso_machine: 0.92,
@@ -1168,10 +1170,10 @@ export const ITEMS = {
   com_bug_zapper: defItem('com_bug_zapper', '灭蚊灯', 'elec', 9.5, S_2x2, 2, 'com_bug_zapper.png', { siteId: 'commercial' }),
   com_horn_fan: defItem('com_horn_fan', '牛角扇', 'elec', 12.5, S_B5_BOT, 1, 'com_horn_fan.png', { siteId: 'commercial' }),
 
-  // --- Lv.4 潮玩厂尾货仓 (14 Exclusives · Base ¥1.5 ~ ¥22.5 · Plump Plushies & Boutique Blind-Box) ---
+  // --- Lv.4 潮玩厂尾货仓 (14 Exclusives · Base ¥0.9 ~ ¥22.5 · Plump Plushies & Boutique Blind-Box) ---
   toy_misprint_lamb: defItem('toy_misprint_lamb', '卷毛小羊', 'toy', 1.6, S_2x2, 6, 'toy_misprint_lamb.png', { siteId: 'toyfactory' }),
-  toy_dyed_jellybear: defItem('toy_dyed_jellybear', '水豚玩偶', 'toy', 1.8, S_2x2, 6, 'toy_dyed_jellybear.png', { siteId: 'toyfactory' }),
-  toy_twoleft_shiba: defItem('toy_twoleft_shiba', '小黄鸭挂件', 'toy', 1.5, S_SMALL_L_TL, 5, 'toy_twoleft_shiba.png', { siteId: 'toyfactory' }),
+  toy_dyed_jellybear: defItem('toy_dyed_jellybear', '水豚玩偶', 'toy', 1.5, S_1x2, 6, 'toy_dyed_jellybear.png', { siteId: 'toyfactory' }),
+  toy_twoleft_shiba: defItem('toy_twoleft_shiba', '小黄鸭挂件', 'toy', 0.9, S_1x1, 8, 'toy_twoleft_shiba.png', { siteId: 'toyfactory' }),
   toy_longear_bunny: defItem('toy_longear_bunny', '毛线帽企鹅', 'toy', 4.5, S_2x2, 4, 'toy_longear_bunny.png', { siteId: 'toyfactory' }),
   toy_moon_cat: defItem('toy_moon_cat', '弯月精灵', 'toy', 5.6, S_U_TROUGH, 3, 'toy_moon_cat.png', { siteId: 'toyfactory' }),
   toy_mushroom_hedgehog: defItem('toy_mushroom_hedgehog', '花仙子手办', 'toy', 5.2, S_INV_T4, 3, 'toy_mushroom_hedgehog.png', { siteId: 'toyfactory' }),
@@ -1214,7 +1216,8 @@ export const ITEMS = {
   kiln_cat_lamp: defItem('kiln_cat_lamp', '胖猫夜灯', 'ceramic', 30.0, S_2x2, 2, 'kiln_cat_lamp.png', { siteId: 'kiln', rareSpecialty: true }),
   kiln_galaxy_gourd: defItem('kiln_galaxy_gourd', '葫芦宝瓶', 'ceramic', 38.0, S_2x3, 1, 'kiln_galaxy_gourd.png', { siteId: 'kiln', rareSpecialty: true }),
 
-  // --- Lv.7 花园小区投放点 (14 Exclusives · Base ¥4.5 ~ ¥42.0 · Realistic Cardboard vs Copper/Appliance Pricing) ---
+  // --- Lv.7 花园小区投放点 (15 Exclusives · Base ¥2.8 ~ ¥42.0 · Realistic Household & Appliance Pricing) ---
+  apt_tomato_timer: defItem('apt_tomato_timer', '番茄定时器', 'plastic', 2.8, S_1x1, 8, 'apt_tomato_timer.png', { siteId: 'apartment' }),
   apt_picture_books: defItem('apt_picture_books', '儿童绘本', 'paper', 4.5, S_1x2, 5, 'apt_picture_books.png', { siteId: 'apartment' }),
   apt_floor_cardboard: defItem('apt_floor_cardboard', '护角纸板', 'paper', 4.8, S_3x1, 4, 'apt_floor_cardboard.png', { siteId: 'apartment' }),
   apt_tv_carton: defItem('apt_tv_carton', '家电纸箱', 'paper', 5.8, S_3x2, 2, 'apt_tv_carton.png', { siteId: 'apartment' }),
@@ -1233,7 +1236,7 @@ export const ITEMS = {
   // --- Lv.8 影视城道具库 (14 Exclusives · Base ¥0.6 Fake Plastic Decoys vs ¥64.0 Brass/Palace Hero Props!) ---
   film_fake_jade: defItem('film_fake_jade', '假玉镯', 'plastic', 0.6, S_1x2, 6, 'film_fake_jade.png', { siteId: 'filmstudio', fakeProp: true }),
   film_rubber_dagger: defItem('film_rubber_dagger', '软胶匕首', 'plastic', 0.8, S_1x2, 6, 'film_rubber_dagger.png', { siteId: 'filmstudio', fakeProp: true }),
-  film_fake_ingots: defItem('film_fake_ingots', '假金元宝', 'plastic', 1.2, S_2x2, 5, 'film_fake_ingots.png', { siteId: 'filmstudio', fakeProp: true }),
+  film_fake_ingots: defItem('film_fake_ingots', '假金元宝', 'plastic', 1.0, S_1x1, 8, 'film_fake_ingots.png', { siteId: 'filmstudio', fakeProp: true }),
   film_winged_scepter: defItem('film_winged_scepter', '展翼权杖', 'plastic', 6.5, S_HIGH_T5, 2, 'film_winged_scepter.png', { siteId: 'filmstudio', fakeProp: true }),
   film_secret_manuals: defItem('film_secret_manuals', '武侠秘籍', 'paper', 10.8, S_2x2, 5, 'film_secret_manuals.png', { siteId: 'filmstudio' }),
   film_imperial_scroll: defItem('film_imperial_scroll', '空白圣旨', 'paper', 11.8, S_3x1, 5, 'film_imperial_scroll.png', { siteId: 'filmstudio' }),
@@ -1248,7 +1251,7 @@ export const ITEMS = {
 
   // --- Lv.9 创意实木工坊 (14 Exclusives · Base ¥2.0 Chipped Offcuts vs ¥88.0 Walnut/Rosewood Masterpieces!) ---
   wood_cat_stand: defItem('wood_cat_stand', '小猫手机架', 'wood', 2.0, S_SMALL_L_BL, 5, 'wood_cat_stand.png', { siteId: 'woodshop' }),
-  wood_coaster_set: defItem('wood_coaster_set', '实木杯垫', 'wood', 2.6, S_2x2, 5, 'wood_coaster_set.png', { siteId: 'woodshop' }),
+  wood_coaster_set: defItem('wood_coaster_set', '实木杯垫', 'wood', 2.2, S_1x1, 8, 'wood_coaster_set.png', { siteId: 'woodshop' }),
   wood_luban_lock: defItem('wood_luban_lock', '鲁班锁', 'wood', 3.2, S_INV_T4, 4, 'wood_luban_lock.png', { siteId: 'woodshop' }),
   wood_mushroom_lamp: defItem('wood_mushroom_lamp', '木雕蘑菇', 'wood', 14.0, S_1x2, 4, 'wood_mushroom_lamp.png', { siteId: 'woodshop' }),
   wood_cactus_rack: defItem('wood_cactus_rack', '仙人掌挂架', 'wood', 20.5, S_TALL_L4, 3, 'wood_cactus_rack.png', { siteId: 'woodshop' }),
@@ -1262,7 +1265,8 @@ export const ITEMS = {
   wood_river_tray: defItem('wood_river_tray', '河流茶盘', 'wood', 74.0, S_3x2, 1, 'wood_river_tray.png', { siteId: 'woodshop', rareSpecialty: true }),
   wood_curio_shelf: defItem('wood_curio_shelf', '博古架', 'wood', 118.0, S_3x3, 1, 'wood_curio_shelf.png', { siteId: 'woodshop', rareSpecialty: true }),
 
-  // --- Lv.10 半山别墅区 (16 Exclusives · Base ¥4.8 Empty Gift Boxes vs ¥112.0 Luxury Villa Appliances!) ---
+  // --- Lv.10 半山别墅区 (17 Exclusives · Base ¥4.8 Gourmet Tins/Gift Boxes vs ¥165.0 Luxury Appliances!) ---
+  vil_caviar_tin: defItem('vil_caviar_tin', '鱼子酱罐头', 'metal', 4.8, S_1x1, 8, 'vil_caviar_tin.png', { siteId: 'villa' }),
   vil_liquor_box: defItem('vil_liquor_box', '名酒礼盒', 'paper', 4.8, S_1x2, 5, 'vil_liquor_box.png', { siteId: 'villa' }),
   vil_luxury_boxes: defItem('vil_luxury_boxes', '奢侈品礼盒', 'paper', 6.5, S_2x2, 4, 'vil_luxury_boxes.png', { siteId: 'villa' }),
   vil_art_albums: defItem('vil_art_albums', '艺术画册', 'paper', 9.5, S_2x2, 3, 'vil_art_albums.png', { siteId: 'villa' }),
@@ -1281,7 +1285,7 @@ export const ITEMS = {
   vil_wine_cooler: defItem('vil_wine_cooler', '红酒柜', 'elec', 165.0, S_3x3, 1, 'vil_wine_cooler.png', { siteId: 'villa' }),
 };
 
-// 12 Collection Compendium Sets — Ordered Strictly by Lv.1 ~ Lv.10 Big Map Progression (159 Total Items!)
+// 12 Collection Compendium Sets — Ordered Strictly by Lv.1 ~ Lv.10 Big Map Progression (161 Total Items!)
 export const COMPENDIUM_SETS = [
   {
     id: 'set_universal',

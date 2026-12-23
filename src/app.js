@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=162';
+} from './core/gameConfig.js?v=163';
 import {
   createDefaultStats,
   nextUid,
@@ -56,8 +56,8 @@ import {
   generateScratchCardTicket,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=162';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=162';
+} from './core/gameEngine.js?v=163';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=163';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();

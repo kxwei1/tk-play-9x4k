@@ -12,7 +12,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './gameConfig.js?v=162';
+} from './gameConfig.js?v=163';
 
 export function roundToTenth(val) {
   return Math.round(((val || 0) + 1e-9) * 10) / 10;
@@ -219,7 +219,8 @@ export function recordSaleMetrics(state, soldSlots, totalPayout) {
     }
     if (!def.isMysteryBox && !def.isScratchCard && state.market?.[def.category]?.trend === 'up') {
       const tiers = computeItemPriceTiers(def, rapportPct);
-      const unitGain = Math.max(0, roundToTenth(tiers.high - tiers.mid));
+      const todayPrice = getTodayUnitPrice(def, state.market, rapportPct).price;
+      const unitGain = Math.max(0, roundToTenth(todayPrice - tiers.mid));
       batchHighBonusTenths += Math.round((unitGain * (sl.count || 1) + 1e-9) * 10);
     }
   }
@@ -411,12 +412,28 @@ export function getShapeBounds(shape) {
   return { w, h };
 }
 
-// Guarantees strictly separated Low < Mid < High at 0.1-yuan precision across all items and rapport tiers.
+// Continuous market fluctuation band (Plan B: symmetric around 1.00x/1.50x mean -> 0.65x ~ 1.65x):
+// Guarantees strictly separated Down < Flat < Up at 0.1-yuan precision across all items and rapport tiers.
+export const MARKET_MULT_BOUNDS = {
+  downMin: 0.65,
+  downMax: 0.80,
+  flatMin: 0.92,
+  flatMax: 1.08,
+  upMin: 1.35,
+  upMax: 1.65,
+};
+
 function computeItemPriceTiers(itemDef, rapportPct = 0) {
   const bonus = 1 + rapportPct / 100;
   const mid = Math.max(0.2, roundToTenth(itemDef.basePrice * bonus));
-  const low = Math.max(0.1, Math.min(roundToTenth(mid - 0.1), roundToTenth(itemDef.basePrice * 0.7 * bonus)));
-  const high = Math.max(roundToTenth(mid + 0.1), roundToTenth(itemDef.basePrice * 1.5 * bonus));
+  const low = Math.max(
+    0.1,
+    Math.min(roundToTenth(mid - 0.1), roundToTenth(itemDef.basePrice * MARKET_MULT_BOUNDS.downMin * bonus))
+  );
+  const high = Math.max(
+    roundToTenth(mid + 0.1),
+    roundToTenth(itemDef.basePrice * MARKET_MULT_BOUNDS.upMax * bonus)
+  );
   return { low, mid, high };
 }
 
@@ -440,15 +457,40 @@ export function getTodayUnitPrice(itemDef, marketMap, rapportPct = 0) {
   }
   const catState = marketMap[itemDef.category] || { mult: 1.0, trend: 'flat' };
   const tiers = computeItemPriceTiers(itemDef, rapportPct);
+  const mult =
+    typeof catState.mult === 'number' && Number.isFinite(catState.mult) && catState.mult > 0
+      ? catState.mult
+      : catState.trend === 'down'
+      ? 0.72
+      : catState.trend === 'up'
+      ? 1.5
+      : 1.0;
+  const raw = roundToTenth(itemDef.basePrice * mult * bonus);
+  const downCeil = Math.max(tiers.low, roundToTenth(tiers.mid - 0.1));
+  const upFloor = Math.min(tiers.high, roundToTenth(tiers.mid + 0.1));
   let price;
   if (catState.trend === 'down') {
-    price = tiers.low;
+    price = Math.min(downCeil, Math.max(tiers.low, raw));
   } else if (catState.trend === 'up') {
-    price = tiers.high;
+    price = Math.max(upFloor, Math.min(tiers.high, raw));
   } else if (catState.trend === 'flat') {
-    price = tiers.mid;
+    const downBandMax = Math.min(
+      downCeil,
+      Math.max(tiers.low, roundToTenth(itemDef.basePrice * MARKET_MULT_BOUNDS.downMax * bonus))
+    );
+    const upBandMin = Math.max(
+      upFloor,
+      Math.min(tiers.high, roundToTenth(itemDef.basePrice * MARKET_MULT_BOUNDS.upMin * bonus))
+    );
+    const flatFloor = roundToTenth(downBandMax + 0.1);
+    const flatCeil = roundToTenth(upBandMin - 0.1);
+    if (flatFloor <= flatCeil && Math.abs(mult - 1.0) > 1e-6) {
+      price = Math.min(flatCeil, Math.max(flatFloor, raw));
+    } else {
+      price = tiers.mid;
+    }
   } else {
-    price = Math.max(0.1, roundToTenth(itemDef.basePrice * catState.mult * bonus));
+    price = Math.max(0.1, raw);
   }
   return {
     price,
@@ -456,9 +498,14 @@ export function getTodayUnitPrice(itemDef, marketMap, rapportPct = 0) {
   };
 }
 
-// Queue-based 4-visit guaranteed high-price rotation:
-// Pops front 2 categories as 1.5x High, pushes them back in random order => EVERY category is 100% guaranteed
-// to hit 1.5x High at least once in ANY 4 consecutive rolls/buyer visits (max drought = 3 visits, 0 counterexamples)!
+function rollStepMult(min, max) {
+  const steps = Math.round((max - min) * 100);
+  const idx = Math.floor(Math.random() * (steps + 1));
+  return Math.round((min * 100 + idx)) / 100;
+}
+
+// Queue-based 4-visit guaranteed high-price rotation with continuous Plan-B market bands:
+// Pops front 2 categories as Up (1.35x~1.65x, mean 1.50x), 2 as Down (0.65x~0.80x), 3 as Flat (0.92x~1.08x).
 export function rollDailyMarket(prevPity = {}) {
   const catKeys = Object.keys(CATEGORIES);
   const shuffleLocal = (arr) => {
@@ -498,13 +545,13 @@ export function rollDailyMarket(prevPity = {}) {
   const market = {};
   for (const k of catKeys) {
     if (highSet.has(k)) {
-      market[k] = { mult: 1.5, trend: 'up' };
+      market[k] = { mult: rollStepMult(MARKET_MULT_BOUNDS.upMin, MARKET_MULT_BOUNDS.upMax), trend: 'up' };
       pity[k] = 0;
     } else if (lowSet.has(k)) {
-      market[k] = { mult: 0.7, trend: 'down' };
+      market[k] = { mult: rollStepMult(MARKET_MULT_BOUNDS.downMin, MARKET_MULT_BOUNDS.downMax), trend: 'down' };
       pity[k] = (pity[k] || 0) + 1;
     } else {
-      market[k] = { mult: 1.0, trend: 'flat' };
+      market[k] = { mult: rollStepMult(MARKET_MULT_BOUNDS.flatMin, MARKET_MULT_BOUNDS.flatMax), trend: 'flat' };
       pity[k] = (pity[k] || 0) + 1;
     }
   }
