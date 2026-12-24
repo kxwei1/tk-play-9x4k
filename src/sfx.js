@@ -219,6 +219,24 @@ export function playSfx(type) {
       playNoiseBurst(ac, now, 0.055, 1350, 0.08, 1.1);
     } else if (type === 'dud') {
       playTone(ac, 240, 135, now, 0.22, 'sawtooth', 0.12);
+    } else if (type === 'cat_purr') {
+      // Gentle cozy purring trill + soft warm chime when petting a cat
+      [0, 0.08, 0.16, 0.24].forEach((dt) => {
+        playTone(ac, 148, 128, now + dt, 0.068, 'triangle', 0.075);
+      });
+      playTone(ac, 587.3, 659.25, now + 0.05, 0.16, 'sine', 0.085);
+      playTone(ac, 783.99, 880, now + 0.15, 0.18, 'sine', 0.07);
+    } else if (type === 'cat_meow_happy') {
+      // Adorable rising happy cat chirp-meow + tiny crisp dried-fish crunch!
+      playNoiseBurst(ac, now, 0.045, 2100, 0.09, 1.4);
+      playTone(ac, 560, 880, now + 0.05, 0.12, 'sine', 0.12);
+      playTone(ac, 880, 720, now + 0.16, 0.13, 'sine', 0.10);
+      playTone(ac, 1120, 1320, now + 0.06, 0.11, 'triangle', 0.04);
+    } else if (type === 'cat_gift') {
+      // Heartwarming music-box arpeggio when receiving a cat's courtyard gift / keepsake!
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+        playTone(ac, f, f, now + idx * 0.065, 0.28, 'sine', 0.12);
+      });
     }
   } catch (_) {
     // Ignore audio context restrictions

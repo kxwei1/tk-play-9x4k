@@ -12,7 +12,13 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './gameConfig.js?v=166';
+} from './gameConfig.js?v=167';
+import {
+  createDefaultCatState,
+  ensureCatState,
+  ensureCourtyardCats,
+  preserveUnclaimedCourtyardGifts,
+} from './catSystem.js?v=167';
 
 export function roundToTenth(val) {
   return Math.round(((val || 0) + 1e-9) * 10) / 10;
@@ -316,6 +322,7 @@ export function migrateLegacyStateProgression(state) {
     state.eventsSinceT3 = Number.isFinite(t3) && t3 > 0 ? Math.min(50, Math.floor(t3)) : 0;
   }
   if (!state.seenEventIds || typeof state.seenEventIds !== 'object') state.seenEventIds = {};
+  ensureCatState(state);
   if (!state.eventDigProgress || typeof state.eventDigProgress !== 'object' || Array.isArray(state.eventDigProgress)) {
     state.eventDigProgress = {};
   } else {
@@ -798,6 +805,7 @@ export function createInitialState() {
     bagItems: [],
     compendiumUnlocked: {},
     compendiumClaimed: {},
+    cats: createDefaultCatState(),
   };
 }
 
@@ -1508,6 +1516,11 @@ export function settleReturnHome(state) {
   state.phase = 'evening';
   state.screen = 'home';
   state.buyerVisitedToday = false;
+  ensureCourtyardCats(state, {
+    buyerHere: false,
+    overflowCompact: Array.isArray(state.overflowQueue) && state.overflowQueue.length > 0,
+    forceRefresh: true,
+  });
 }
 
 function hasStartedScratchState(slot) {
@@ -2015,6 +2028,7 @@ export function advanceToNextDay(state, { forceDiscardOverflow = false } = {}) {
     const gap = Math.random() < 0.6 ? 2 : 3;
     state.nextBuyerDay = state.day + gap;
   }
+  preserveUnclaimedCourtyardGifts(state);
   state.day += 1;
   state.phase = 'morning';
   state.screen = 'home';
@@ -2047,6 +2061,7 @@ export function advanceToNextDay(state, { forceDiscardOverflow = false } = {}) {
   }
 
   if (!state.seenEventIds || typeof state.seenEventIds !== 'object') state.seenEventIds = {};
+  ensureCatState(state);
   const nextGap = (typeof state.daysSinceLastEvent === 'number' ? state.daysSinceLastEvent : 1) + 1;
   const evRoll = rollDailyLocationEvents(
     state.day,
@@ -2063,5 +2078,10 @@ export function advanceToNextDay(state, { forceDiscardOverflow = false } = {}) {
   for (const ev of Object.values(state.dailyEvents)) {
     if (ev?.id) state.seenEventIds[ev.id] = true;
   }
+  ensureCourtyardCats(state, {
+    buyerHere: !!state.buyerVisitedToday,
+    overflowCompact: false,
+    forceRefresh: true,
+  });
   return { ok: true };
 }
