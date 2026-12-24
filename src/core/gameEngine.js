@@ -292,7 +292,20 @@ export function migrateLegacyStateProgression(state) {
       (Array.isArray(state.warehouse) && state.warehouse.some((s) => ITEMS[s?.itemId]?.isMysteryBox));
   }
   if (!state.seenEventIds || typeof state.seenEventIds !== 'object') state.seenEventIds = {};
-  if (!state.eventDigProgress || typeof state.eventDigProgress !== 'object') state.eventDigProgress = {};
+  if (!state.eventDigProgress || typeof state.eventDigProgress !== 'object' || Array.isArray(state.eventDigProgress)) {
+    state.eventDigProgress = {};
+  } else {
+    const cleanEvProg = {};
+    for (const [sId, rawP] of Object.entries(state.eventDigProgress)) {
+      if (!rawP || typeof rawP !== 'object' || Array.isArray(rawP)) continue;
+      const d = Number(rawP.digs);
+      cleanEvProg[sId] = {
+        digs: Number.isFinite(d) && d > 0 ? Math.floor(d) : 0,
+        hit: rawP.hit === true,
+      };
+    }
+    state.eventDigProgress = cleanEvProg;
+  }
   if (!state.boxNoNewStreak || typeof state.boxNoNewStreak !== 'object') {
     state.boxNoNewStreak = { 1: 0, 2: 0, 3: 0 };
   } else {
@@ -1063,14 +1076,16 @@ export function executeDig(state) {
       ? Object.keys(activeEv.boostWeights).filter((id) => ITEMS[id] && (loc.weights?.[id] || 0) > 0)
       : [];
   if (boostIds.length > 0) {
-    if (!state.eventDigProgress || typeof state.eventDigProgress !== 'object') {
+    if (!state.eventDigProgress || typeof state.eventDigProgress !== 'object' || Array.isArray(state.eventDigProgress)) {
       state.eventDigProgress = {};
     }
     const prevProg = state.eventDigProgress[loc.id];
-    const prog =
-      prevProg && typeof prevProg === 'object'
-        ? { digs: (prevProg.digs || 0) + 1, hit: !!prevProg.hit }
-        : { digs: 1, hit: false };
+    const prevDigsRaw = prevProg && typeof prevProg === 'object' ? Number(prevProg.digs) : 0;
+    const prevDigs = Number.isFinite(prevDigsRaw) && prevDigsRaw > 0 ? Math.floor(prevDigsRaw) : 0;
+    const prog = {
+      digs: prevDigs + 1,
+      hit: !!(prevProg && typeof prevProg === 'object' && prevProg.hit === true),
+    };
     const boostSet = new Set(boostIds);
     if (!prog.hit && chosenIds.some((id) => boostSet.has(id))) {
       prog.hit = true;
