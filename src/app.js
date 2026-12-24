@@ -5760,7 +5760,8 @@ function renderModalOverlay() {
       return;
     }
     const gift = visitor.gift;
-    const fromLoc = LOCATIONS.find((l) => l.id === (gift.fromSiteId || catDef.siteId)) || LOCATIONS[0];
+    const fedAtHome = gift.fromSiteId === 'home';
+    const fromLoc = !fedAtHome ? LOCATIONS.find((l) => l.id === (gift.fromSiteId || catDef.siteId)) || LOCATIONS[0] : null;
     const isKeepsake = gift.kind === 'keepsake';
     const itemDef = !isKeepsake ? ITEMS[gift.itemId] : null;
     const todNow = state.phase === 'evening' ? '傍晚' : '清晨';
@@ -5813,8 +5814,8 @@ function renderModalOverlay() {
               <img draggable="false" src="${catDef.sprites.sit}" alt="${catDef.name}" />
             </div>
             <div class="cat-gift-intro">
-              <div class="cat-gift-intro-title">它记得你在【${fromLoc.name}】喂的小鱼干！</div>
-              <div class="cat-gift-intro-desc">一路寻着熟悉的味道来到小院，郑重把嘴里叼着的小礼物放在了你脚边~</div>
+              <div class="cat-gift-intro-title">${fedAtHome ? '它记得你在【自家小院】喂的小鱼干！' : `它记得你在【${fromLoc.name}】喂的小鱼干！`}</div>
+              <div class="cat-gift-intro-desc">${fedAtHome ? '今天专门叼着这份心意回到小院，郑重放在了你脚边~' : '一路寻着熟悉的味道来到小院，郑重把嘴里叼着的小礼物放在了你脚边~'}</div>
             </div>
           </div>
           ${giftBlockHtml}
@@ -8046,7 +8047,20 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
   const canFeed = canFeedCatToday(state, catDef.id);
   const curMoney = roundToTenth(state.money || 0);
   const canAfford = curMoney >= CAT_FEED_COST;
-  const statusHint = perch.layer === 'wall' ? '墙头晒太阳中' : perch.layer === 'midlane' ? '路边溜达中' : '小院发呆中';
+  const statusHint =
+    sceneKind === 'home'
+      ? perch.layer === 'wall'
+        ? state.phase === 'evening'
+          ? '院墙吹晚风'
+          : '院墙晒太阳'
+        : state.phase === 'evening'
+          ? '小院歇脚中'
+          : '小院串门中'
+      : perch.kind === 'midlane'
+        ? '路边溜达中'
+        : perch.layer === 'wall'
+          ? '高处晒太阳'
+          : '旁边看热闹';
 
   const pop = document.createElement('div');
   pop.className = 'cat-action-popover';
@@ -8107,7 +8121,7 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
 
   pop.querySelector('#btn-cat-feed').onclick = (ev) => {
     ev.stopPropagation();
-    const res = feedCatInState(state, catDef.id, sceneKind === 'junkyard' ? layout?.siteId : null);
+    const res = feedCatInState(state, catDef.id, sceneKind === 'home' ? 'home' : layout?.siteId || null);
     dismissActiveCatPopover();
     if (!res.ok) {
       playSfx('click');

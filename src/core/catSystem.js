@@ -284,7 +284,7 @@ export const CAT_ROSTER = [
       id: 'ks_momo',
       name: '翠蓝小羽毛',
       icon: `assets/cats/keepsake_momo.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，墨墨踏着青瓦余晖来到小院，轻轻放下了一根在古窑竹林捡到的翠蓝色小羽毛。',
+      story: '第 {day} 天{tod}，墨墨踏着青瓦微风来到小院，轻轻放下了一根在古窑竹林捡到的翠蓝色小羽毛。',
     },
   },
   {
@@ -382,7 +382,7 @@ export const CAT_ROSTER = [
       id: 'ks_meiqiu',
       name: '暖橙小枫叶',
       icon: `assets/cats/keepsake_meiqiu.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，煤球悄悄穿过暮色来到小院，放下了一片红得发亮的暖橙色小枫叶，陪你坐了好一会儿。',
+      story: '第 {day} 天{tod}，煤球悄无声息地溜进小院，放下了一片红得发亮的暖橙色小枫叶，陪你坐了好一会儿。',
     },
   },
   {
