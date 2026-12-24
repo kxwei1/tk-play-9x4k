@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=164';
+} from './core/gameConfig.js?v=165';
 import {
   createDefaultStats,
   nextUid,
@@ -56,8 +56,8 @@ import {
   generateScratchCardTicket,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=164';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=164';
+} from './core/gameEngine.js?v=165';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=165';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -7620,6 +7620,7 @@ if (IS_DEV_MODE && typeof document !== 'undefined' && document.body) {
       debugTierCycle += 1;
       const pickedEv = pickedLoc.events.find((e) => e.tier === tierWanted) || pickedLoc.events[0];
       state.dailyEvents = { [pickedLoc.id]: pickedEv };
+      state.eventDigProgress = {};
       if (!state.seenEventIds) state.seenEventIds = {};
       state.seenEventIds[pickedEv.id] = true;
       state.daysSinceLastEvent = 0;

@@ -12,7 +12,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './gameConfig.js?v=164';
+} from './gameConfig.js?v=165';
 
 export function roundToTenth(val) {
   return Math.round(((val || 0) + 1e-9) * 10) / 10;
@@ -292,6 +292,7 @@ export function migrateLegacyStateProgression(state) {
       (Array.isArray(state.warehouse) && state.warehouse.some((s) => ITEMS[s?.itemId]?.isMysteryBox));
   }
   if (!state.seenEventIds || typeof state.seenEventIds !== 'object') state.seenEventIds = {};
+  if (!state.eventDigProgress || typeof state.eventDigProgress !== 'object') state.eventDigProgress = {};
   if (!state.boxNoNewStreak || typeof state.boxNoNewStreak !== 'object') {
     state.boxNoNewStreak = { 1: 0, 2: 0, 3: 0 };
   } else {
@@ -681,6 +682,7 @@ export function createInitialState() {
     pity,
     daysSinceLastEvent: 1,
     dailyEvents: {},
+    eventDigProgress: {},
     seenEventIds: {},
     boxNoNewStreak: { 1: 0, 2: 0, 3: 0 },
     boxSuperStreak: { 1: 0, 2: 0, 3: 0 },
@@ -1039,9 +1041,8 @@ export function executeDig(state) {
     if (def?.isMysteryBox) state.everSeenBox = true;
   }
 
-  // Rookie first-encounter protection (Review §6.1):
-  // Guarantee 1st scratch ticket by end of Day 2+ outing, and 1st blind box by Day 5+ outing,
-  // strictly swapping a non-rare / already-collected drop without adding extra count or overwriting uncollected site rares!
+  // Rookie first-encounter protection (Review §6.1) + Implicit Event Boost Pity Guarantee:
+  // Shared helper strictly selects a non-rare / non-special / non-boosted common drop to swap without adding extra count.
   const findSwappableDropIdx = (allowUncollectedCommonSite = false) =>
     chosenIds.findIndex((id) => {
       const df = ITEMS[id];
@@ -1052,6 +1053,68 @@ export function executeDig(state) {
       if (activeEv?.boostWeights?.[id]) return false;
       return true;
     });
+
+  // Implicit Event Boost Pity Guarantee (all 17 probability-boost events across Lv.1~Lv.10):
+  // If player has dug >=3 times at an active boost-event site (or finishes today's digs with >=2 digs here)
+  // and still hasn't hit any boosted target item at this site today, silently convert 1 common drop into a
+  // weighted boosted target item (max once per site per day, never overwriting blind boxes / tickets / rares).
+  const boostIds =
+    activeEv?.boostWeights && typeof activeEv.boostWeights === 'object'
+      ? Object.keys(activeEv.boostWeights).filter((id) => ITEMS[id] && (loc.weights?.[id] || 0) > 0)
+      : [];
+  if (boostIds.length > 0) {
+    if (!state.eventDigProgress || typeof state.eventDigProgress !== 'object') {
+      state.eventDigProgress = {};
+    }
+    const prevProg = state.eventDigProgress[loc.id];
+    const prog =
+      prevProg && typeof prevProg === 'object'
+        ? { digs: (prevProg.digs || 0) + 1, hit: !!prevProg.hit }
+        : { digs: 1, hit: false };
+    const boostSet = new Set(boostIds);
+    if (!prog.hit && chosenIds.some((id) => boostSet.has(id))) {
+      prog.hit = true;
+    }
+    if (!prog.hit && (prog.digs >= 3 || (state.digsLeft === 0 && prog.digs >= 2))) {
+      const dist = computeLocationDropDistribution(loc, {
+        luckLv,
+        luckPctOverride: luckPct,
+        compendiumUnlocked: state.compendiumUnlocked || {},
+        activeEv,
+        spawnedCounts,
+      });
+      const boostEntries = dist.filter((d) => boostSet.has(d.itemId) && d.prob > 0);
+      const totalBoostProb = boostEntries.reduce((sum, d) => sum + d.prob, 0);
+      let pityItemId = boostIds[0];
+      if (totalBoostProb > 0) {
+        let r = Math.random() * totalBoostProb;
+        for (const d of boostEntries) {
+          r -= d.prob;
+          if (r <= 0) {
+            pityItemId = d.itemId;
+            break;
+          }
+        }
+      }
+      let swapIdx = findSwappableDropIdx(false);
+      if (swapIdx === -1) {
+        swapIdx = findSwappableDropIdx(true);
+      }
+      if (swapIdx !== -1) {
+        chosenIds[swapIdx] = pityItemId;
+        prog.hit = true;
+      } else if (state.digsLeft === 0) {
+        chosenIds.push(pityItemId);
+        prog.hit = true;
+      }
+      if (prog.hit) {
+        const pDef = ITEMS[pityItemId];
+        if (pDef?.isScratchCard) state.everSeenTicket = true;
+        if (pDef?.isMysteryBox) state.everSeenBox = true;
+      }
+    }
+    state.eventDigProgress[loc.id] = prog;
+  }
 
   const curDay = state.day || 1;
   if (!state.everSeenTicket && ((curDay === 2 && state.digsLeft === 0) || curDay >= 3)) {
@@ -1824,6 +1887,7 @@ export function advanceToNextDay(state, { forceDiscardOverflow = false } = {}) {
     state.seenEventIds
   );
   state.dailyEvents = evRoll.dailyEvents;
+  state.eventDigProgress = {};
   state.daysSinceLastEvent = evRoll.daysSinceLastEvent;
   for (const ev of Object.values(state.dailyEvents)) {
     if (ev?.id) state.seenEventIds[ev.id] = true;
