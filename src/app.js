@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=165';
+} from './core/gameConfig.js?v=166';
 import {
   createDefaultStats,
   nextUid,
@@ -53,11 +53,11 @@ import {
   MYSTERY_BOX_POOLS,
   getLuckBlindBoxMult,
   rollMysteryBoxOutcome,
-  generateScratchCardTicket,
+  issueScratchCardTicketForState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=165';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=165';
+} from './core/gameEngine.js?v=166';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=166';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -2121,8 +2121,15 @@ function commitAndPopMysteryBox() {
   }
   const prevDryStreak = state.boxNoNewStreak[mTier] || 0;
   const prevSuperStreak = state.boxSuperStreak[mTier] || 0;
+  const prevDudRaw = Number(state.boxDudStreak);
+  const prevDudStreak = Number.isFinite(prevDudRaw) && prevDudRaw > 0 ? Math.floor(prevDudRaw) : 0;
   const luckLv = state.upgrades?.luck || 1;
-  const outcome = rollMysteryBoxOutcome(mTier, state.compendiumUnlocked, prevDryStreak, prevSuperStreak, luckLv);
+  const outcome = rollMysteryBoxOutcome(mTier, state.compendiumUnlocked, prevDryStreak, prevSuperStreak, luckLv, {
+    forceFirstCollectible: !state.everOpenedBox,
+    forceNonDud: prevDudStreak >= 3,
+  });
+  state.everOpenedBox = true;
+  state.boxDudStreak = outcome.tier === 'dud' ? prevDudStreak + 1 : 0;
   const prizeDef = ITEMS[outcome.itemId];
   let wasNewUnlock = false;
   if (isCompendiumCollectible(prizeDef)) {
@@ -2538,7 +2545,7 @@ function openScratchCardModal(slotUid, fromOverflow = false) {
     canSplitScratch
   ) {
     slot.count -= 1;
-    const splitTicket = generateScratchCardTicket(sTier);
+    const splitTicket = issueScratchCardTicketForState(state, sTier);
     const splitSlot = {
       uid: nextUid(),
       itemId: slot.itemId,
@@ -2558,7 +2565,7 @@ function openScratchCardModal(slotUid, fromOverflow = false) {
     slot = splitSlot;
     saveState();
   } else if (!slot.activeTicket || slot.activeTicket.tier !== sTier || !slot.activeTicket.style) {
-    slot.activeTicket = generateScratchCardTicket(sTier);
+    slot.activeTicket = issueScratchCardTicketForState(state, sTier);
     slot.revealedZones = Array(slot.activeTicket.zoneCount).fill(false);
     slot.scratchStrokes = [];
     saveState();
@@ -7589,7 +7596,11 @@ if (IS_DEV_MODE && typeof document !== 'undefined' && document.body) {
       if (state.buyerVisitedToday) {
         state.visitSoldTenths = 0;
         state.visitHighGainTenths = 0;
-        const { market, pity } = rollDailyMarket(state.pity);
+        const { market, pity } = rollDailyMarket(state.pity, {
+          playerLevel: state.level || 1,
+          warehouse: state.warehouse,
+          preferWarehouseHigh: false,
+        });
         state.market = market;
         state.pity = pity;
       } else {

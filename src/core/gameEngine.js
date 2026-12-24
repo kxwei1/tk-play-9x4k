@@ -12,7 +12,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './gameConfig.js?v=165';
+} from './gameConfig.js?v=166';
 
 export function roundToTenth(val) {
   return Math.round(((val || 0) + 1e-9) * 10) / 10;
@@ -291,6 +291,30 @@ export function migrateLegacyStateProgression(state) {
       Object.keys(state.compendiumUnlocked || {}).some((id) => ITEMS[id]?.blindBoxExclusive) ||
       (Array.isArray(state.warehouse) && state.warehouse.some((s) => ITEMS[s?.itemId]?.isMysteryBox));
   }
+  if (typeof state.firstBuyerVisited !== 'boolean') {
+    state.firstBuyerVisited = (state.day || 1) >= 4 || (state.totalEarnedEver || 0) > 0;
+  }
+  if (typeof state.everScratched !== 'boolean') {
+    state.everScratched = (state.day || 1) > 6 || (state.stats.maxScratchWin || 0) > 0;
+  }
+  {
+    const sd = Number(state.scratchDryStreak);
+    state.scratchDryStreak = Number.isFinite(sd) && sd > 0 ? Math.min(20, Math.floor(sd)) : 0;
+  }
+  if (typeof state.everOpenedBox !== 'boolean') {
+    state.everOpenedBox =
+      (state.day || 1) > 10 ||
+      (state.stats.mysteryJackpots || 0) > 0 ||
+      Object.keys(state.compendiumUnlocked || {}).some((id) => ITEMS[id]?.blindBoxExclusive);
+  }
+  {
+    const bd = Number(state.boxDudStreak);
+    state.boxDudStreak = Number.isFinite(bd) && bd > 0 ? Math.min(20, Math.floor(bd)) : 0;
+  }
+  {
+    const t3 = Number(state.eventsSinceT3);
+    state.eventsSinceT3 = Number.isFinite(t3) && t3 > 0 ? Math.min(50, Math.floor(t3)) : 0;
+  }
   if (!state.seenEventIds || typeof state.seenEventIds !== 'object') state.seenEventIds = {};
   if (!state.eventDigProgress || typeof state.eventDigProgress !== 'object' || Array.isArray(state.eventDigProgress)) {
     state.eventDigProgress = {};
@@ -518,10 +542,32 @@ function rollStepMult(min, max) {
   return Math.round((min * 100 + idx)) / 100;
 }
 
-// Queue-based 4-visit guaranteed high-price rotation with continuous Plan-B market bands:
-// Pops front 2 categories as Up (1.35x~1.65x, mean 1.50x), 2 as Down (0.65x~0.80x), 3 as Flat (0.92x~1.08x).
-export function rollDailyMarket(prevPity = {}) {
-  const catKeys = Object.keys(CATEGORIES);
+export function getActiveMarketCategories(playerLevel = 10, warehouse = null) {
+  const allCats = Object.keys(CATEGORIES);
+  const active = new Set(['paper', 'plastic', 'metal', 'elec']);
+  if (playerLevel >= 4) active.add('toy');
+  if (playerLevel >= 6) active.add('ceramic');
+  if (playerLevel >= 9) active.add('wood');
+  if (Array.isArray(warehouse)) {
+    for (const sl of warehouse) {
+      const def = ITEMS[sl?.itemId];
+      if (!def || def.isScratchCard || def.isMysteryBox) continue;
+      if (CATEGORIES[def.category]) active.add(def.category);
+    }
+  }
+  return allCats.filter((k) => active.has(k));
+}
+
+// Queue-based unlocked-category guaranteed high-price rotation with continuous Plan-B market bands:
+// Restricts Up/Down rotation to categories the player has unlocked (or already owns via blind boxes),
+// preventing wasted high-price slots on locked Lv.4/Lv.6/Lv.9 categories!
+export function rollDailyMarket(
+  prevPity = {},
+  { playerLevel = 10, warehouse = null, preferWarehouseHigh = false } = {}
+) {
+  const allCats = Object.keys(CATEGORIES);
+  const activeCats = getActiveMarketCategories(playerLevel, warehouse);
+  const activeSet = new Set(activeCats);
   const shuffleLocal = (arr) => {
     const a = [...arr];
     for (let i = a.length - 1; i > 0; i--) {
@@ -532,33 +578,56 @@ export function rollDailyMarket(prevPity = {}) {
   };
 
   const pity = {};
-  for (const k of catKeys) pity[k] = typeof prevPity?.[k] === 'number' ? prevPity[k] : 0;
+  for (const k of allCats) pity[k] = typeof prevPity?.[k] === 'number' ? prevPity[k] : 0;
 
   let queue;
-  if (
-    Array.isArray(prevPity?.__queue) &&
-    prevPity.__queue.length === catKeys.length &&
-    catKeys.every((k) => prevPity.__queue.includes(k))
-  ) {
-    queue = [...prevPity.__queue];
+  if (Array.isArray(prevPity?.__queue)) {
+    // Preserve waiting order of previously queued active categories; gently fold newly unlocked categories in front half
+    const kept = prevPity.__queue.filter((k) => activeSet.has(k));
+    const keptSet = new Set(kept);
+    const added = shuffleLocal(activeCats.filter((k) => !keptSet.has(k)));
+    queue = [...added, ...kept];
   } else {
-    const randomized = shuffleLocal(catKeys);
+    const randomized = shuffleLocal(activeCats);
     randomized.sort((a, b) => (pity[b] || 0) - (pity[a] || 0));
     queue = randomized;
   }
 
-  const highCount = catKeys.length >= 6 ? 2 : 1;
-  const lowCount = catKeys.length >= 6 ? 2 : 1;
+  const highCount = activeCats.length >= 5 ? 2 : 1;
+  const lowCount = activeCats.length >= 5 ? 2 : 1;
   const highList = queue.splice(0, highCount);
+
+  // One-time Day-3 first-buyer onboarding polish: ensure at least 1 high-price category matches a sellable item in warehouse
+  if (preferWarehouseHigh && Array.isArray(warehouse) && warehouse.length > 0) {
+    const whCats = new Set();
+    for (const sl of warehouse) {
+      const def = ITEMS[sl?.itemId];
+      if (def && !def.isScratchCard && !def.isMysteryBox && activeSet.has(def.category)) {
+        whCats.add(def.category);
+      }
+    }
+    if (whCats.size > 0 && !highList.some((k) => whCats.has(k))) {
+      const matchIdx = queue.findIndex((k) => whCats.has(k));
+      if (matchIdx !== -1) {
+        const picked = queue.splice(matchIdx, 1)[0];
+        const displaced = highList.shift();
+        highList.unshift(picked);
+        if (displaced) queue.unshift(displaced);
+      }
+    }
+  }
+
   const highSet = new Set(highList);
   queue.push(...shuffleLocal(highList));
 
-  const remForLow = shuffleLocal(catKeys.filter((k) => !highSet.has(k)));
+  const remForLow = shuffleLocal(activeCats.filter((k) => !highSet.has(k)));
   const lowSet = new Set(remForLow.slice(0, lowCount));
 
   const market = {};
-  for (const k of catKeys) {
-    if (highSet.has(k)) {
+  for (const k of allCats) {
+    if (!activeSet.has(k)) {
+      market[k] = { mult: rollStepMult(MARKET_MULT_BOUNDS.flatMin, MARKET_MULT_BOUNDS.flatMax), trend: 'flat' };
+    } else if (highSet.has(k)) {
       market[k] = { mult: rollStepMult(MARKET_MULT_BOUNDS.upMin, MARKET_MULT_BOUNDS.upMax), trend: 'up' };
       pity[k] = 0;
     } else if (lowSet.has(k)) {
@@ -573,19 +642,21 @@ export function rollDailyMarket(prevPity = {}) {
   return { market, pity };
 }
 
-// Strictly unlocked-only, single-site, low-frequency (mean 5.0 days) 3-tier event roller with unseen-in-tier priority!
+// Strictly unlocked-only, single-site, low-frequency (mean 5.0 days) 3-tier event roller with unseen-in-tier & T3 pity!
 export function rollDailyLocationEvents(
   _day,
   playerLevel = 1,
   gapDays = 1,
   forceTrigger = false,
-  seenEventIds = {}
+  seenEventIds = {},
+  eventsSinceT3 = 0
 ) {
+  const curSinceT3 = Number.isFinite(Number(eventsSinceT3)) && Number(eventsSinceT3) > 0 ? Math.floor(Number(eventsSinceT3)) : 0;
   const unlockedSites = LOCATIONS.filter(
     (l) => l.playable && Array.isArray(l.events) && l.events.length > 0 && l.reqLevel <= playerLevel
   );
   if (unlockedSites.length === 0) {
-    return { dailyEvents: {}, daysSinceLastEvent: gapDays };
+    return { dailyEvents: {}, daysSinceLastEvent: gapDays, eventsSinceT3: curSinceT3 };
   }
 
   let shouldTrigger = forceTrigger;
@@ -602,12 +673,16 @@ export function rollDailyLocationEvents(
   }
 
   if (!shouldTrigger) {
-    return { dailyEvents: {}, daysSinceLastEvent: gapDays };
+    return { dailyEvents: {}, daysSinceLastEvent: gapDays, eventsSinceT3: curSinceT3 };
   }
 
-  // Tier rarity pyramid: Tier 1 = 60% (~8.3d), Tier 2 = 30% (~16.7d), Tier 3 = 10% (~50.0d)
+  // Tier rarity pyramid: Tier 1 = 60% (~8.3d), Tier 2 = 30% (~16.7d), Tier 3 = 10% (~50.0d),
+  // plus 12-event T3 bad-luck guarantee so no player finishes a 140d run without experiencing a golden T3 event!
   const tr = Math.random();
-  const targetTier = tr < 0.60 ? 1 : tr < 0.90 ? 2 : 3;
+  let targetTier = tr < 0.60 ? 1 : tr < 0.90 ? 2 : 3;
+  if (curSinceT3 >= 12 && unlockedSites.some((l) => l.events?.some((e) => e.tier === 3))) {
+    targetTier = 3;
+  }
 
   // 78% focused on latest 3 frontier sites, 22% across earlier unlocked sites
   let primaryRegion = unlockedSites;
@@ -655,11 +730,12 @@ export function rollDailyLocationEvents(
   return {
     dailyEvents: { [pickedLoc.id]: pickedEv },
     daysSinceLastEvent: 0,
+    eventsSinceT3: pickedEv?.tier === 3 ? 0 : curSinceT3 + 1,
   };
 }
 
 export function createInitialState() {
-  const { market, pity } = rollDailyMarket();
+  const { market, pity } = rollDailyMarket({}, { playerLevel: 1 });
   const initDigs = PASSIVE_UPGRADES.digs.values[0];
   return {
     saveVersion: 14,
@@ -684,16 +760,22 @@ export function createInitialState() {
     activeDailyDigMax: initDigs,
     activeDailyLuckBonus: 0,
     digsLeft: initDigs,
-    nextBuyerDay: 2,
+    nextBuyerDay: 3,
     buyerVisitedToday: false,
+    firstBuyerVisited: false,
     lastBuyerHandledDay: 0,
     visitSoldTenths: 0,
     visitHighGainTenths: 0,
     everSeenTicket: false,
     everSeenBox: false,
+    everScratched: false,
+    scratchDryStreak: 0,
+    everOpenedBox: false,
+    boxDudStreak: 0,
     market,
     pity,
     daysSinceLastEvent: 1,
+    eventsSinceT3: 0,
     dailyEvents: {},
     eventDigProgress: {},
     seenEventIds: {},
@@ -1602,15 +1684,17 @@ export function getBlindBoxLayerProbs(mysteryTier = 1, luckLv = 1) {
 }
 
 // 4-Layer High-Excitement Blind-Box Unboxing:
-// 1) Independent one-time first-collect pity for rare super-jackpot treasures (25/30/35 boxes, never repeats once unlocked)
-// 2) 6-box dry-streak compendium protection for mid & regular jackpot items (never hands out early super-jackpot!)
-// 3) Upgrading 淘货眼力 (Lv.1..Lv.6) boosts jackpot & super odds (1.00x -> 1.60x), drawing cleanly from the dud tier!
+// 1) Independent one-time first-collect pity for rare super-jackpot treasures (22/24/25 boxes, never repeats once unlocked)
+// 2) First-ever blind-box anti-dud protection + 3-consecutive-dud protection (4th box guaranteed non-dud!)
+// 3) 6-box dry-streak compendium protection for mid & regular jackpot items (never hands out early super-jackpot!)
+// 4) Upgrading 淘货眼力 (Lv.1..Lv.6) boosts jackpot & super odds (1.00x -> 1.60x), drawing cleanly from the dud tier!
 export function rollMysteryBoxOutcome(
   mysteryTier = 1,
   compendiumUnlocked = {},
   tierDryStreak = 0,
   tierSuperStreak = 0,
-  luckLv = 1
+  luckLv = 1,
+  { forceFirstCollectible = false, forceNonDud = false } = {}
 ) {
   const cfg = MYSTERY_BOX_POOLS[mysteryTier] || MYSTERY_BOX_POOLS[1];
   const probs = getBlindBoxLayerProbs(mysteryTier, luckLv);
@@ -1628,6 +1712,16 @@ export function rollMysteryBoxOutcome(
         pityTriggered: true,
       };
     }
+  }
+
+  // First-ever blind box opened by the player always yields a real collectible (never a dud foam brick / empty box!)
+  if (forceFirstCollectible && Array.isArray(cfg.midIds) && cfg.midIds.length > 0) {
+    return {
+      tier: 'mid',
+      itemId: pickBlindBoxItem(cfg.midIds, compendiumUnlocked),
+      bonusScratchId: cfg.bonusScratchId && Math.random() < cfg.bonusProb ? cfg.bonusScratchId : null,
+      pityTriggered: true,
+    };
   }
 
   // Same-tier 6-box bad-luck protection for normal & regular jackpot collectibles (excludes hidden super tier)
@@ -1658,7 +1752,8 @@ export function rollMysteryBoxOutcome(
     }
   }
 
-  const r = Math.random();
+  // If 3 consecutive boxes were duds, force the 4th roll strictly onto the non-dud range [probs.dud, 1.0)
+  const r = forceNonDud ? probs.dud + Math.random() * Math.max(1e-6, 1 - probs.dud) : Math.random();
   if (r < probs.dud) {
     return {
       tier: 'dud',
@@ -1672,7 +1767,7 @@ export function rollMysteryBoxOutcome(
       tier: 'mid',
       itemId: pickBlindBoxItem(cfg.midIds, compendiumUnlocked),
       bonusScratchId: cfg.bonusScratchId && Math.random() < cfg.bonusProb ? cfg.bonusScratchId : null,
-      pityTriggered: false,
+      pityTriggered: !!forceNonDud,
     };
   }
   if (r < probs.dud + probs.mid + probs.jack || superPool.length === 0) {
@@ -1680,19 +1775,23 @@ export function rollMysteryBoxOutcome(
       tier: 'jackpot',
       itemId: pickBlindBoxItem(cfg.jackIds, compendiumUnlocked),
       bonusScratchId: null,
-      pityTriggered: false,
+      pityTriggered: !!forceNonDud,
     };
   }
   return {
     tier: 'super',
     itemId: pickBlindBoxItem(superPool, compendiumUnlocked),
     bonusScratchId: null,
-    pityTriggered: false,
+    pityTriggered: !!forceNonDud,
   };
 }
 
 // 3 Nostalgic Street "撕撕乐" Direct-Reveal Ticket Generators (~42%-45% Controlled Win Rate & Stage-Matched EV!)
-export function generateScratchCardTicket(scratchTier = 1) {
+// Supports optional starterSmallWin (first-ever ticket positive onboarding) & guaranteedWin (after 3 consecutive blanks).
+export function generateScratchCardTicket(
+  scratchTier = 1,
+  { guaranteedWin = false, starterSmallWin = false } = {}
+) {
   const shuffle = (arr) => {
     const a = [...arr];
     for (let i = a.length - 1; i > 0; i--) {
@@ -1704,7 +1803,11 @@ export function generateScratchCardTicket(scratchTier = 1) {
 
   // Tier 1 (Style A): 《好运刮刮刮》 — Single Window Direct Red Ink Stamp (Win rate 45%, Empty 55%, EV ≈ ¥2.28)
   if (scratchTier === 1) {
-    const r = Math.random();
+    const r = starterSmallWin
+      ? 0.55 + Math.random() * 0.36 // ¥2 (67%) or ¥5 (33%) starter win
+      : guaranteedWin
+      ? 0.55 + Math.random() * 0.45
+      : Math.random();
     let stamp;
     if (r < 0.55) {
       stamp = { isWin: false, isJackpot: false, stampTop: '再接再厉', stampMain: '谢谢惠顾', winAmount: 0 };
@@ -1773,7 +1876,11 @@ export function generateScratchCardTicket(scratchTier = 1) {
       };
     };
 
-    const r = Math.random();
+    const r = starterSmallWin
+      ? 0.57 + Math.random() * 0.29 // ¥5 or ¥10 pair starter win
+      : guaranteedWin
+      ? 0.57 + Math.random() * 0.43
+      : Math.random();
     let rows;
     if (r < 0.57) {
       rows = [makeMissRow(), makeMissRow(), makeMissRow()];
@@ -1821,7 +1928,11 @@ export function generateScratchCardTicket(scratchTier = 1) {
     winAmount: amt,
   });
 
-  const r = Math.random();
+  const r = starterSmallWin
+    ? 0.58 + Math.random() * 0.17 // ¥15 starter win
+    : guaranteedWin
+    ? 0.58 + Math.random() * 0.42
+    : Math.random();
   let rawCells;
   if (r < 0.58) {
     rawCells = [makeMissCell(), makeMissCell(), makeMissCell(), makeMissCell(), makeMissCell(), makeMissCell()];
@@ -1856,6 +1967,26 @@ export function generateScratchCardTicket(scratchTier = 1) {
   };
 }
 
+// Single-source-of-truth stateful ticket issuer: guarantees first-ever ticket wins a small starter prize
+// and guarantees no player suffers 4 consecutive ¥0 blank scratch cards!
+export function issueScratchCardTicketForState(state, scratchTier = 1) {
+  const prevRaw = Number(state?.scratchDryStreak);
+  const prevDry = Number.isFinite(prevRaw) && prevRaw > 0 ? Math.floor(prevRaw) : 0;
+  let ticket;
+  if (state && !state.everScratched) {
+    ticket = generateScratchCardTicket(scratchTier, { starterSmallWin: true });
+    state.everScratched = true;
+    state.scratchDryStreak = 0;
+  } else if (prevDry >= 3) {
+    ticket = generateScratchCardTicket(scratchTier, { guaranteedWin: true });
+    if (state) state.scratchDryStreak = 0;
+  } else {
+    ticket = generateScratchCardTicket(scratchTier);
+    if (state) state.scratchDryStreak = ticket.totalPrize > 0 ? 0 : prevDry + 1;
+  }
+  return ticket;
+}
+
 export function advanceToNextDay(state, { forceDiscardOverflow = false } = {}) {
   // Underlying engine safety invariant: NEVER silently wipe pending overflow items across day boundary!
   if (Array.isArray(state.overflowQueue) && state.overflowQueue.length > 0 && !forceDiscardOverflow) {
@@ -1887,9 +2018,14 @@ export function advanceToNextDay(state, { forceDiscardOverflow = false } = {}) {
   if (state.buyerVisitedToday) {
     state.visitSoldTenths = 0;
     state.visitHighGainTenths = 0;
-    const { market, pity } = rollDailyMarket(state.pity);
+    const { market, pity } = rollDailyMarket(state.pity, {
+      playerLevel: state.level || 1,
+      warehouse: state.warehouse,
+      preferWarehouseHigh: !state.firstBuyerVisited,
+    });
     state.market = market;
     state.pity = pity;
+    state.firstBuyerVisited = true;
   }
 
   if (!state.seenEventIds || typeof state.seenEventIds !== 'object') state.seenEventIds = {};
@@ -1899,11 +2035,13 @@ export function advanceToNextDay(state, { forceDiscardOverflow = false } = {}) {
     state.level || 1,
     nextGap,
     false,
-    state.seenEventIds
+    state.seenEventIds,
+    state.eventsSinceT3 || 0
   );
   state.dailyEvents = evRoll.dailyEvents;
   state.eventDigProgress = {};
   state.daysSinceLastEvent = evRoll.daysSinceLastEvent;
+  state.eventsSinceT3 = evRoll.eventsSinceT3;
   for (const ev of Object.values(state.dailyEvents)) {
     if (ev?.id) state.seenEventIds[ev.id] = true;
   }
