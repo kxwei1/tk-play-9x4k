@@ -53,7 +53,8 @@ import {
   MYSTERY_BOX_POOLS,
   getLuckBlindBoxMult,
   rollMysteryBoxOutcome,
-  issueScratchCardTicketForState,
+  rollScratchCardTicketForState,
+  commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
 } from './core/gameEngine.js?v=166';
@@ -2545,7 +2546,7 @@ function openScratchCardModal(slotUid, fromOverflow = false) {
     canSplitScratch
   ) {
     slot.count -= 1;
-    const splitTicket = issueScratchCardTicketForState(state, sTier);
+    const splitTicket = rollScratchCardTicketForState(state, sTier);
     const splitSlot = {
       uid: nextUid(),
       itemId: slot.itemId,
@@ -2565,7 +2566,7 @@ function openScratchCardModal(slotUid, fromOverflow = false) {
     slot = splitSlot;
     saveState();
   } else if (!slot.activeTicket || slot.activeTicket.tier !== sTier || !slot.activeTicket.style) {
-    slot.activeTicket = issueScratchCardTicketForState(state, sTier);
+    slot.activeTicket = rollScratchCardTicketForState(state, sTier);
     slot.revealedZones = Array(slot.activeTicket.zoneCount).fill(false);
     slot.scratchStrokes = [];
     saveState();
@@ -2598,6 +2599,7 @@ function openScratchCardModal(slotUid, fromOverflow = false) {
 function finalizeScratchTicketReveal() {
   if (!ui.modal || ui.modal.type !== 'scratch' || ui.modal.data.revealed) return;
   const { ticket } = ui.modal.data;
+  commitScratchCardOutcomeToState(state, ticket);
   ui.modal.data.revealed = true;
   saveState();
 
@@ -2757,6 +2759,9 @@ function initScratchCanvas() {
 
   let inkHydrated = stageEl.dataset.inkHydrated === '1';
   const ensureScratchInkHydrated = () => {
+    if (commitScratchCardOutcomeToState(state, ticket)) {
+      saveState();
+    }
     if (inkHydrated) return;
     inkHydrated = true;
     stageEl.dataset.inkHydrated = '1';

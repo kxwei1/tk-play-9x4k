@@ -582,9 +582,15 @@ export function rollDailyMarket(
 
   let queue;
   if (Array.isArray(prevPity?.__queue)) {
-    // Preserve waiting order of previously queued active categories; gently fold newly unlocked categories in front half
-    const kept = prevPity.__queue.filter((k) => activeSet.has(k));
-    const keptSet = new Set(kept);
+    // Preserve waiting order of previously queued active categories (deduplicated!); fold newly unlocked in front half
+    const kept = [];
+    const keptSet = new Set();
+    for (const k of prevPity.__queue) {
+      if (activeSet.has(k) && !keptSet.has(k)) {
+        kept.push(k);
+        keptSet.add(k);
+      }
+    }
     const added = shuffleLocal(activeCats.filter((k) => !keptSet.has(k)));
     queue = [...added, ...kept];
   } else {
@@ -1754,7 +1760,7 @@ export function rollMysteryBoxOutcome(
 
   // If 3 consecutive boxes were duds, force the 4th roll strictly onto the non-dud range [probs.dud, 1.0)
   const r = forceNonDud ? probs.dud + Math.random() * Math.max(1e-6, 1 - probs.dud) : Math.random();
-  if (r < probs.dud) {
+  if (!forceNonDud && r < probs.dud) {
     return {
       tier: 'dud',
       itemId: Math.random() < cfg.dudBrickProb ? 'foam_dud' : 'bb_nested_box',
@@ -1809,7 +1815,7 @@ export function generateScratchCardTicket(
       ? 0.55 + Math.random() * 0.45
       : Math.random();
     let stamp;
-    if (r < 0.55) {
+    if (!starterSmallWin && !guaranteedWin && r < 0.55) {
       stamp = { isWin: false, isJackpot: false, stampTop: '再接再厉', stampMain: '谢谢惠顾', winAmount: 0 };
     } else if (r < 0.79) {
       stamp = { isWin: true, isJackpot: false, stampTop: '★ 恭喜刮中 ★', stampMain: '得 2 元', winAmount: 2.0 };
@@ -1882,7 +1888,7 @@ export function generateScratchCardTicket(
       ? 0.57 + Math.random() * 0.43
       : Math.random();
     let rows;
-    if (r < 0.57) {
+    if (!starterSmallWin && !guaranteedWin && r < 0.57) {
       rows = [makeMissRow(), makeMissRow(), makeMissRow()];
     } else if (r < 0.77) {
       rows = shuffle([makePairRow(5), makeMissRow(), makeMissRow()]);
@@ -1934,7 +1940,7 @@ export function generateScratchCardTicket(
     ? 0.58 + Math.random() * 0.42
     : Math.random();
   let rawCells;
-  if (r < 0.58) {
+  if (!starterSmallWin && !guaranteedWin && r < 0.58) {
     rawCells = [makeMissCell(), makeMissCell(), makeMissCell(), makeMissCell(), makeMissCell(), makeMissCell()];
   } else if (r < 0.75) {
     rawCells = [makeWinCell(15), makeMissCell(), makeMissCell(), makeMissCell(), makeMissCell(), makeMissCell()];
@@ -1967,23 +1973,35 @@ export function generateScratchCardTicket(
   };
 }
 
-// Single-source-of-truth stateful ticket issuer: guarantees first-ever ticket wins a small starter prize
-// and guarantees no player suffers 4 consecutive ¥0 blank scratch cards!
-export function issueScratchCardTicketForState(state, scratchTier = 1) {
+// Pure preview roller (reads pity state without mutating it, so closing an untouched ticket modal
+// NEVER burns the first-ticket guarantee / 3-dry-streak pity and NEVER allows open-close streak farming!).
+export function rollScratchCardTicketForState(state, scratchTier = 1) {
   const prevRaw = Number(state?.scratchDryStreak);
   const prevDry = Number.isFinite(prevRaw) && prevRaw > 0 ? Math.floor(prevRaw) : 0;
-  let ticket;
   if (state && !state.everScratched) {
-    ticket = generateScratchCardTicket(scratchTier, { starterSmallWin: true });
-    state.everScratched = true;
-    state.scratchDryStreak = 0;
-  } else if (prevDry >= 3) {
-    ticket = generateScratchCardTicket(scratchTier, { guaranteedWin: true });
-    if (state) state.scratchDryStreak = 0;
-  } else {
-    ticket = generateScratchCardTicket(scratchTier);
-    if (state) state.scratchDryStreak = ticket.totalPrize > 0 ? 0 : prevDry + 1;
+    return generateScratchCardTicket(scratchTier, { starterSmallWin: true });
   }
+  if (prevDry >= 3) {
+    return generateScratchCardTicket(scratchTier, { guaranteedWin: true });
+  }
+  return generateScratchCardTicket(scratchTier);
+}
+
+// Idempotent one-time commit called when the player's finger actually touches the foil (or finalizes reveal).
+export function commitScratchCardOutcomeToState(state, ticket) {
+  if (!state || !ticket || ticket.pityCommitted) return false;
+  ticket.pityCommitted = true;
+  const prevRaw = Number(state.scratchDryStreak);
+  const prevDry = Number.isFinite(prevRaw) && prevRaw > 0 ? Math.floor(prevRaw) : 0;
+  state.everScratched = true;
+  state.scratchDryStreak = ticket.totalPrize > 0 ? 0 : prevDry + 1;
+  return true;
+}
+
+// Convenience single-step issuer for headless simulations & tests.
+export function issueScratchCardTicketForState(state, scratchTier = 1) {
+  const ticket = rollScratchCardTicketForState(state, scratchTier);
+  commitScratchCardOutcomeToState(state, ticket);
   return ticket;
 }
 
