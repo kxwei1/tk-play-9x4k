@@ -527,86 +527,81 @@ export function getUnlockedCatsForLevel(level = 1) {
 // Calibrated Grounded Perches Across ALL 11 Scenes (Zero Floating / Zero Clip!)
 // ============================================================================
 export const HOME_PERCHES = [
-  // Wall coping left of blue gate (safe during buyer visit & safe during compact overflow!)
-  { id: 'home_wall_left', u: 0.468, v: 0.308, layer: 'wall', scale: 0.84, narrow: false, safeWithBuyer: true, safeWithOverflow: true },
-  // Right gate stone pillar cap (safe during buyer visit & safe during compact overflow, clear of trash bin!)
-  { id: 'home_pillar_right', u: 0.785, v: 0.292, layer: 'wall', scale: 0.80, narrow: true, safeWithBuyer: true, safeWithOverflow: true },
-  // Center courtyard flagstones (right of woven sack, generous air gap clear of buyer!)
-  { id: 'home_yard_center', u: 0.445, v: 0.448, layer: 'ground', scale: 0.98, narrow: false, safeWithBuyer: true, safeWithOverflow: true },
-  // Inside open courtyard gate flagstones (prime welcome spot; avoided when NPC buyer stands there!)
-  { id: 'home_gate_front', u: 0.665, v: 0.466, layer: 'ground', scale: 1.0, narrow: false, safeWithBuyer: false, safeWithOverflow: false },
-  // Left-front courtyard flagstones near house (when no compact overflow)
-  { id: 'home_yard_left', u: 0.365, v: 0.478, layer: 'ground', scale: 0.98, narrow: false, safeWithBuyer: true, safeWithOverflow: false },
+  // Flat cream wall coping left of blue gate (paws locked to top stone ledge; safe with buyer & overflow!)
+  { id: 'home_wall_left', u: 0.455, v: 0.278, layer: 'wall', scale: 0.82, narrow: false, safeWithBuyer: true, safeWithOverflow: true },
+  // Flat right courtyard wall coping above blue trash bin (completely clear of NPC buyer & bin!)
+  { id: 'home_pillar_right', u: 0.890, v: 0.276, layer: 'wall', scale: 0.80, narrow: false, safeWithBuyer: true, safeWithOverflow: true },
+  // Center courtyard flagstones (right of woven sack, clear of NPC buyer & lifted compact overflow!)
+  { id: 'home_yard_center', u: 0.422, v: 0.446, layer: 'ground', scale: 0.96, narrow: false, safeWithBuyer: true, safeWithOverflow: true },
+  // Inside open courtyard gate flagstones (prime welcome spot; avoided when NPC buyer or compact overflow active!)
+  { id: 'home_gate_front', u: 0.665, v: 0.466, layer: 'ground', scale: 0.98, narrow: false, safeWithBuyer: false, safeWithOverflow: false },
+  // Left-front courtyard flagstones in front of cardboard stack (generous 75px gap from home_yard_center!)
+  { id: 'home_yard_left', u: 0.265, v: 0.474, layer: 'ground', scale: 0.96, narrow: false, safeWithBuyer: true, safeWithOverflow: false },
 ];
 
 export const SITE_PERCHES = {
   residential: [
     { id: 'res_wall_mid', u: 0.50, v: 0.194, layer: 'wall', scale: 0.84, narrow: false },
     { id: 'res_wall_right', u: 0.74, v: 0.194, layer: 'wall', scale: 0.84, narrow: false },
-    { id: 'res_flank_left', u: 0.16, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
     { id: 'res_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'res_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],
   university: [
-    { id: 'uni_board_roof', u: 0.71, v: 0.234, layer: 'wall', scale: 0.82, narrow: false },
-    { id: 'uni_fence_left', u: 0.18, v: 0.236, layer: 'wall', scale: 0.82, narrow: false },
-    { id: 'uni_walk_right', u: 0.73, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
+    { id: 'uni_board_roof', u: 0.71, v: 0.228, layer: 'wall', scale: 0.82, narrow: false },
+    { id: 'uni_fence_left', u: 0.20, v: 0.234, layer: 'wall', scale: 0.82, narrow: false },
     { id: 'uni_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'uni_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],
   commercial: [
-    { id: 'com_roof_ledge', u: 0.67, v: 0.167, layer: 'wall', scale: 0.82, narrow: false },
+    { id: 'com_roof_ledge', u: 0.67, v: 0.167, layer: 'wall', scale: 0.80, narrow: false },
     { id: 'com_ac_unit', u: 0.825, v: 0.193, layer: 'wall', scale: 0.74, narrow: true },
-    { id: 'com_wall_left', u: 0.35, v: 0.200, layer: 'wall', scale: 0.82, narrow: false },
+    { id: 'com_wall_left', u: 0.35, v: 0.162, layer: 'wall', scale: 0.78, narrow: false },
     { id: 'com_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'com_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],
   toyfactory: [
-    { id: 'toy_awning', u: 0.65, v: 0.195, layer: 'wall', scale: 0.80, narrow: false },
-    { id: 'toy_roof_left', u: 0.32, v: 0.164, layer: 'wall', scale: 0.78, narrow: false },
-    { id: 'toy_flank_right', u: 0.83, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
+    { id: 'toy_awning', u: 0.65, v: 0.184, layer: 'wall', scale: 0.80, narrow: false },
+    { id: 'toy_roof_left', u: 0.32, v: 0.162, layer: 'wall', scale: 0.78, narrow: false },
     { id: 'toy_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'toy_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],
   techpark: [
-    // Strictly grounded plaza flanks & midlane — NO giant cats on distant high-rise roofs!
-    { id: 'tec_flank_left', u: 0.16, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
-    { id: 'tec_flank_right', u: 0.84, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
+    // Grounded plaza flanks (kept inside tall-phone horizontal cover crop!) & open midlane — NO high-rise roof cats!
+    { id: 'tec_flank_left', u: 0.19, v: 0.278, layer: 'ground', scale: 0.84, narrow: false },
+    { id: 'tec_flank_right', u: 0.81, v: 0.278, layer: 'ground', scale: 0.84, narrow: false },
     { id: 'tec_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'tec_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],
   kiln: [
-    { id: 'kiln_wall_left', u: 0.34, v: 0.194, layer: 'wall', scale: 0.84, narrow: false },
-    { id: 'kiln_wall_mid', u: 0.55, v: 0.194, layer: 'wall', scale: 0.84, narrow: false },
-    { id: 'kiln_flank_left', u: 0.16, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
+    // Locked cleanly onto the dark-grey tiled top ridge of the kiln courtyard wall!
+    { id: 'kiln_wall_left', u: 0.34, v: 0.158, layer: 'wall', scale: 0.78, narrow: false },
+    { id: 'kiln_wall_mid', u: 0.55, v: 0.158, layer: 'wall', scale: 0.78, narrow: false },
     { id: 'kiln_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'kiln_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],
   apartment: [
-    { id: 'apt_shed_left', u: 0.32, v: 0.174, layer: 'wall', scale: 0.84, narrow: false },
-    { id: 'apt_shed_right', u: 0.68, v: 0.174, layer: 'wall', scale: 0.84, narrow: false },
-    { id: 'apt_flank_left', u: 0.16, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
+    { id: 'apt_shed_left', u: 0.32, v: 0.168, layer: 'wall', scale: 0.80, narrow: false },
+    { id: 'apt_shed_right', u: 0.68, v: 0.168, layer: 'wall', scale: 0.80, narrow: false },
     { id: 'apt_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'apt_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],
   filmstudio: [
-    { id: 'film_wall_mid', u: 0.44, v: 0.205, layer: 'wall', scale: 0.82, narrow: false },
-    { id: 'film_door_floor', u: 0.56, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
-    { id: 'film_flank_left', u: 0.17, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
+    // Courtyard wall coping behind bush + solid horizontal brown soundstage door lintel (zero gramophone clipping!)
+    { id: 'film_wall_mid', u: 0.44, v: 0.171, layer: 'wall', scale: 0.80, narrow: false },
+    { id: 'film_door_lintel', u: 0.71, v: 0.185, layer: 'wall', scale: 0.80, narrow: false },
     { id: 'film_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'film_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],
   woodshop: [
-    { id: 'wood_beam_left', u: 0.33, v: 0.155, layer: 'wall', scale: 0.80, narrow: false },
-    { id: 'wood_beam_right', u: 0.64, v: 0.155, layer: 'wall', scale: 0.80, narrow: false },
-    { id: 'wood_flank_right', u: 0.84, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
+    // Locked cleanly onto the horizontal timber cross-beam & striped awning top (zero glass-door floating!)
+    { id: 'wood_beam_left', u: 0.29, v: 0.167, layer: 'wall', scale: 0.78, narrow: false },
+    { id: 'wood_beam_right', u: 0.65, v: 0.167, layer: 'wall', scale: 0.78, narrow: false },
     { id: 'wood_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'wood_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],
   villa: [
     { id: 'vil_pillar_left', u: 0.355, v: 0.228, layer: 'wall', scale: 0.82, narrow: true },
     { id: 'vil_pillar_right', u: 0.645, v: 0.228, layer: 'wall', scale: 0.82, narrow: true },
-    { id: 'vil_flank_left', u: 0.16, v: 0.278, layer: 'ground', scale: 0.86, narrow: false },
     { id: 'vil_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
     { id: 'vil_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
   ],

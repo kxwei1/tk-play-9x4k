@@ -3990,12 +3990,19 @@ export function render() {
     ui.selectedPolyUid = null;
   }
   const wasModalOpen = document.body.classList.contains('has-open-modal');
-  if (scrollMemory.lastScreen && scrollMemory.lastScreen !== state.screen) {
+  const screenChanged = !!(scrollMemory.lastScreen && scrollMemory.lastScreen !== state.screen);
+  const siteChanged = !!(
+    state.screen === 'junkyard' &&
+    scrollMemory.lastSiteId &&
+    scrollMemory.lastSiteId !== state.currentSiteId
+  );
+  if (screenChanged || siteChanged) {
     clearToasts();
-    dismissActiveCatPopover();
+    clearAllCatTransientUi();
   }
   if (!wasModalOpen && ui.modal) {
     clearToasts();
+    dismissActiveCatPopover();
     pauseCelebrationBanner(true);
   }
   document.body.classList.toggle('has-open-modal', !!ui.modal);
@@ -4024,6 +4031,7 @@ export function render() {
     renderSellScreen();
   }
   scrollMemory.lastScreen = state.screen;
+  scrollMemory.lastSiteId = state.screen === 'junkyard' ? state.currentSiteId : null;
 
   const nextModalType = ui.modal ? ui.modal.type : null;
   const isFreshModalEnter = !!(nextModalType && nextModalType !== lastRenderedModalType);
@@ -4944,7 +4952,7 @@ function renderJunkyardScreen() {
   layer.appendChild(bagWrap);
 
   // Exclusive Resident Neighborhood Cats for This Scavenging Site (2 per site, 0 overlap, 4-pose interactive!)
-  const groundBotPx = dynamicGroundTop + GROUND_ROWS * cellPx + (pageCount > 1 ? 18 : 2);
+  const groundBotPx = dynamicGroundTop + GROUND_ROWS * cellPx + (pageCount > 1 ? 22 : 2);
   const bagVisTopPx = Math.round(dynamicBagTop + spriteTop);
   mountSceneCats(layer, 'junkyard', {
     siteId: loc.id,
@@ -7959,11 +7967,14 @@ function triggerCatPoseOverride(catId, pose, animKind, durationMs = 3400) {
       if (wrap && catDef) {
         const idlePose = wrap.dataset.idlePose || 'sit';
         const idleH = Number(wrap.dataset.idleHeight || 54);
+        const idleFlip = wrap.dataset.idleFlip === '1';
         const img = wrap.querySelector('.scene-cat-img');
         if (img) {
           img.src = catDef.sprites[idlePose] || catDef.sprites.sit;
           img.style.height = `${idleH}px`;
+          img.classList.toggle('is-flipped', idleFlip);
         }
+        wrap.dataset.curHeight = String(idleH);
         wrap.classList.remove('anim-cat-pet', 'anim-cat-feed', 'pose-belly', 'pose-walk', 'pose-sit', 'pose-idle2');
         wrap.classList.add(`pose-${idlePose}`);
       }
@@ -7987,8 +7998,9 @@ function showCatReactionBubble(wrapEl, catId, text, durationMs = 2800, badgeText
   b.innerHTML = `${badgeText ? `<div class="cat-react-badge">${badgeText}</div>` : ''}<div>${text}</div>`;
   const clampedX = Math.max(114, Math.min(300, cx));
   const m = getStageMetrics();
-  // Place BELOW cat if perched high on upper wall so it NEVER collides with top HUD/toast zone!
-  const placeBelow = topY < m.skyPad + 135;
+  const hasEvStrip = stageWrapper?.classList?.contains('has-event-strip');
+  // Place BELOW cat if perched high on upper wall so it NEVER collides with top HUD / event strip!
+  const placeBelow = topY < m.skyPad + (hasEvStrip ? 156 : 132);
   b.style.left = `${Math.round(clampedX)}px`;
   b.style.top = placeBelow ? `${Math.round(bottomY + 8)}px` : `${Math.round(topY - 10)}px`;
   if (placeBelow) b.classList.add('is-below');
@@ -8026,10 +8038,13 @@ function spawnCatFloatParticles(wrapEl, kind = 'pet') {
 function applyInPlaceCatPose(wrapEl, catDef, poseKey, animClass, perch, sceneKind, layout) {
   const box = resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout);
   const nextH = box ? box.heightPx : Number(wrapEl.dataset.idleHeight || 52);
+  const cx = Number(wrapEl.dataset.cx || 207);
+  const shouldFlip = poseKey === 'walk' ? cx > 220 : wrapEl.dataset.idleFlip === '1';
   const img = wrapEl.querySelector('.scene-cat-img');
   if (img) {
     img.src = catDef.sprites[poseKey] || catDef.sprites.sit;
     img.style.height = `${nextH}px`;
+    img.classList.toggle('is-flipped', shouldFlip);
   }
   wrapEl.dataset.curHeight = String(nextH);
   wrapEl.classList.remove('anim-cat-pet', 'anim-cat-feed', 'pose-sit', 'pose-idle2', 'pose-walk', 'pose-belly');
@@ -8165,35 +8180,63 @@ function mountSceneCats(layer, sceneKind, layout) {
   if (!entries || !entries.length) return;
 
   const isEveningTint = sceneKind === 'home' && state.phase === 'evening';
-  const usedFallbackPerches = new Set();
+  // Two-pass perch assignment: reserve all valid primary perches first, then place fallbacks cleanly
+  // with spatial separation (>=54px) so two cats can NEVER stack on top of each other!
+  const reservedPerchIds = new Set();
+  const placedPoints = [];
+  const isClearOfPlaced = (bx, by) =>
+    placedPoints.every((pt) => Math.hypot(pt.x - bx, pt.y - by) >= 54);
 
-  for (const ent of entries) {
+  const plan = entries.map((ent) => {
     const catDef = CAT_BY_ID[ent.catId];
-    if (!catDef) continue;
-    let perch = perchPool.find((p) => p.id === ent.perchId) || null;
+    if (!catDef) return null;
     const idlePose = ent.initPose || 'sit';
     const ov = ui.catPoseOverrides[catDef.id];
     const activePose = ent.gift ? 'sit' : ov?.pose || idlePose;
-
-    let box = perch ? resolvePerchLayout(sceneKind, perch, catDef, activePose, layout) : null;
-    if (!box) {
-      // Dynamic fallback if viewport/overflow/buyer state changed since roll (e.g. phone rotation or overflow lifted!)
-      for (const cand of perchPool) {
-        if (usedFallbackPerches.has(cand.id)) continue;
-        const cBox = resolvePerchLayout(sceneKind, cand, catDef, activePose, layout);
-        if (cBox) {
-          perch = cand;
-          box = cBox;
-          break;
-        }
+    const origPerch = perchPool.find((p) => p.id === ent.perchId) || null;
+    if (origPerch && !reservedPerchIds.has(origPerch.id)) {
+      const box = resolvePerchLayout(sceneKind, origPerch, catDef, activePose, layout);
+      if (box && isClearOfPlaced(box.x, box.bottomY)) {
+        reservedPerchIds.add(origPerch.id);
+        placedPoints.push({ x: box.x, y: box.bottomY });
+        return { ent, catDef, idlePose, ov, activePose, perch: origPerch, box };
       }
     }
-    if (!box || !perch) continue;
-    usedFallbackPerches.add(perch.id);
+    return { ent, catDef, idlePose, ov, activePose, perch: null, box: null };
+  });
+
+  // Pass 2: assign clean non-colliding fallback perches for any obstructed entry
+  for (const item of plan) {
+    if (!item || item.box) continue;
+    // When placing a gift-bearing cat at Home, prefer courtyard flagstones before wall coping
+    const orderedCandidates =
+      sceneKind === 'home' && item.ent.gift
+        ? [
+            ...perchPool.filter((p) => p.layer === 'ground'),
+            ...perchPool.filter((p) => p.layer !== 'ground'),
+          ]
+        : perchPool;
+    for (const cand of orderedCandidates) {
+      if (reservedPerchIds.has(cand.id)) continue;
+      const cBox = resolvePerchLayout(sceneKind, cand, item.catDef, item.activePose, layout);
+      if (cBox && isClearOfPlaced(cBox.x, cBox.bottomY)) {
+        reservedPerchIds.add(cand.id);
+        placedPoints.push({ x: cBox.x, y: cBox.bottomY });
+        item.perch = cand;
+        item.box = cBox;
+        break;
+      }
+    }
+  }
+
+  for (const item of plan) {
+    if (!item || !item.box || !item.perch) continue;
+    const { ent, catDef, idlePose, ov, activePose, perch, box } = item;
 
     const idleBox = resolvePerchLayout(sceneKind, perch, catDef, idlePose, layout) || box;
     // Flip walking/facing cats subtly inward toward center of screen so they never stare off-edge!
-    const shouldFlip = activePose === 'walk' ? box.x > 220 : !!ent.flip;
+    const idleFlip = idlePose === 'walk' ? box.x > 220 : !!ent.flip;
+    const shouldFlip = activePose === 'walk' ? box.x > 220 : idleFlip;
 
     const wrap = document.createElement('div');
     wrap.className = `scene-cat-wrap pose-${activePose} ${box.narrow ? 'is-narrow-perch' : ''} ${
@@ -8202,6 +8245,7 @@ function mountSceneCats(layer, sceneKind, layout) {
     wrap.dataset.catId = catDef.id;
     wrap.dataset.perchId = perch.id;
     wrap.dataset.idlePose = idlePose;
+    wrap.dataset.idleFlip = idleFlip ? '1' : '0';
     wrap.dataset.idleHeight = String(idleBox.heightPx);
     wrap.dataset.curHeight = String(box.heightPx);
     wrap.dataset.cx = String(box.x);
@@ -8217,12 +8261,20 @@ function mountSceneCats(layer, sceneKind, layout) {
           ? catDef.keepsake?.icon || ''
           : ITEMS[ent.gift.itemId]?.sprite3d || '';
       const parcelSide = box.x > 210 ? 'is-left' : 'is-right';
+      const calloutAlign =
+        box.x > 318
+          ? 'align-right'
+          : box.x < 96
+            ? 'align-left'
+            : sceneKind === 'home' && layout?.buyerHere && perch.layer === 'wall' && box.x > 165 && box.x < 245
+              ? 'align-right'
+              : '';
       giftHtml = `
         <div class="cat-gift-parcel ${parcelSide}">
           <span class="cat-gift-spark"></span>
           <img draggable="false" src="${gIcon}" alt="回礼" />
         </div>
-        <div class="cat-gift-callout">
+        <div class="cat-gift-callout ${calloutAlign}">
           <span class="cat-callout-heart">${CAT_HEART_SVG}</span>
           <span>「${catDef.name}」叼来回礼</span>
         </div>

@@ -6295,6 +6295,9 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
 .scene-cat-wrap.is-narrow-perch.pose-belly .scene-cat-img {
   max-width: 68px;
 }
+.scene-cat-wrap.is-narrow-perch.pose-walk .scene-cat-img {
+  max-width: 66px;
+}
 .scene-cat-wrap.anim-cat-pet .scene-cat-img {
   animation: catPetRoll 0.55s cubic-bezier(0.22, 1.35, 0.36, 1), catBellyWiggle 1.8s ease-in-out 0.55s infinite;
 }
@@ -6417,6 +6420,21 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   box-shadow: 0 2px 0 rgba(140, 82, 20, 0.22), 0 4px 10px rgba(48, 28, 8, 0.16);
   animation: npcBubbleBob 1.9s ease-in-out infinite;
   z-index: 4;
+}
+.cat-gift-callout.align-left {
+  left: -4px;
+  transform: none;
+  animation: catCalloutBobEdge 1.9s ease-in-out infinite;
+}
+.cat-gift-callout.align-right {
+  left: auto;
+  right: -4px;
+  transform: none;
+  animation: catCalloutBobEdge 1.9s ease-in-out infinite;
+}
+@keyframes catCalloutBobEdge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
 }
 .cat-callout-heart {
   width: 12px;
