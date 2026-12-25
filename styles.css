@@ -6600,6 +6600,7 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
 .cat-reaction-bubble {
   position: absolute;
   transform: translate(-50%, -100%);
+  width: max-content;
   max-width: 244px;
   padding: 5px 11px;
   border-radius: 12px;
