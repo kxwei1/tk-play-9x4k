@@ -7,7 +7,7 @@
 // - Chronological 《深宫曲》-style per-cat memory log (相伴记事)
 // - Strictly ZERO garbage-pile / floating perches across all 11 scenes (solid ledges + multi-zone clean ground)
 
-import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=169';
+import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=170';
 
 export const CAT_FEED_COST = 1; // Strictly fixed ¥1 dried fish — NEVER scales with level!
 export const CAT_MAX_AFFINITY = 10;

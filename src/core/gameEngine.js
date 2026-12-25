@@ -12,13 +12,13 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './gameConfig.js?v=169';
+} from './gameConfig.js?v=170';
 import {
   createDefaultCatState,
   ensureCatState,
   ensureCourtyardCats,
   preserveUnclaimedCourtyardGifts,
-} from './catSystem.js?v=169';
+} from './catSystem.js?v=170';
 
 export function roundToTenth(val) {
   return Math.round(((val || 0) + 1e-9) * 10) / 10;
@@ -1110,7 +1110,56 @@ function countOutingSpawnedByItem(state) {
   return counts;
 }
 
-// Perform 1 dig: NEVER mutates state.money, enforces authentic rarity pyramid + rookie special-encounter protection!
+function getAllOutingSiteItems(state) {
+  const bag = Array.isArray(state.bagItems) ? state.bagItems : [];
+  const loose = [...(Array.isArray(state.groundItems) ? state.groundItems : [])];
+  if (state.siteGrounds && typeof state.siteGrounds === 'object') {
+    for (const [sId, sg] of Object.entries(state.siteGrounds)) {
+      if (sId !== state.currentSiteId && Array.isArray(sg?.items)) {
+        loose.push(...sg.items);
+      }
+    }
+  }
+  return { bag, loose };
+}
+
+// Fast 2D greedy auto-pack feasibility test matching the exact real autoPackItemToBag algorithm!
+function canGreedyAutoPack(fixedPlacedItems, looseDefs, cols, rows) {
+  const placed = fixedPlacedItems.map((it) => ({
+    uid: it.uid || '__fixed__',
+    itemId: it.itemId,
+    x: it.x,
+    y: it.y,
+    shape: it.shape,
+  }));
+  let seq = 0;
+  for (const def of looseDefs) {
+    if (!def?.shape) continue;
+    const s0 = def.shape;
+    const s1 = rotateShape90(s0);
+    const s2 = rotateShape90(s1);
+    const s3 = rotateShape90(s2);
+    const shapesToTry = [s0, s1, s2, s3];
+    let ok = false;
+    outer: for (let r = 0; r < shapesToTry.length; r++) {
+      const sh = shapesToTry[r];
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          if (checkGridPlacement(placed, cols, rows, { uid: `__probe_${seq}__`, itemId: def.id }, x, y, sh).valid) {
+            placed.push({ uid: `__sim_${seq}__`, itemId: def.id, x, y, shape: sh });
+            seq += 1;
+            ok = true;
+            break outer;
+          }
+        }
+      }
+    }
+    if (!ok) return false;
+  }
+  return true;
+}
+
+// Perform 1 dig: NEVER mutates state.money, enforces authentic rarity pyramid + rookie pack-all & special-encounter protection!
 export function executeDig(state) {
   if (state.digsLeft <= 0) return { spawned: [] };
 
@@ -1120,6 +1169,33 @@ export function executeDig(state) {
   const luckLv = state.upgrades?.luck || 1;
   const spawnedCounts = countOutingSpawnedByItem(state);
 
+  state.digsLeft -= 1;
+  awardXp(state, 1);
+
+  const curDay = state.day || 1;
+  // First 2 outings (Day 1 & Day 2) with starter 5x4 red vest bag:
+  // Gently pace drop count (5~6 items total, never 8~9!) & verify real 2D 5x4 auto-pack feasibility
+  // so brand-new players can comfortably pack EVERYTHING they dig up! From Day 3+ full random multi-drops resume.
+  const isRookiePackAll = curDay <= 2 && (state.containerTier || 1) === 1;
+  const cont = getCurrentContainer(state);
+  const bagCols = cont?.cols || 5;
+  const bagRows = cont?.rows || 4;
+  const bagArea = bagCols * bagRows;
+  const { bag: existingBag, loose: existingLoose } = getAllOutingSiteItems(state);
+  const existingLooseDefs = existingLoose.map((it) => ITEMS[it.itemId]).filter(Boolean);
+  const existingBagDefs = existingBag.map((it) => ITEMS[it.itemId]).filter(Boolean);
+
+  const pickWeightedFromEntries = (entries) => {
+    const sum = entries.reduce((acc, d) => acc + d.prob, 0);
+    if (sum <= 0) return entries[0]?.itemId;
+    let r = Math.random() * sum;
+    for (const d of entries) {
+      r -= d.prob;
+      if (r <= 0) return d.itemId;
+    }
+    return entries[entries.length - 1].itemId;
+  };
+
   const pickRandomItem = () => {
     const dist = computeLocationDropDistribution(loc, {
       luckLv,
@@ -1128,26 +1204,117 @@ export function executeDig(state) {
       activeEv,
       spawnedCounts,
     });
-    let r = Math.random();
-    for (const d of dist) {
-      r -= d.prob;
-      if (r <= 0) return d.itemId;
-    }
-    return dist[0].itemId;
+    return pickWeightedFromEntries(dist);
   };
 
-  state.digsLeft -= 1;
-  awardXp(state, 1);
-
-  const dropCount = rollDigDropCount() + (activeEv?.bonusDrops || 0);
   const chosenIds = [];
-  for (let i = 0; i < dropCount; i++) {
-    const itemId = pickRandomItem();
-    chosenIds.push(itemId);
-    spawnedCounts[itemId] = (spawnedCounts[itemId] || 0) + 1;
-    const def = ITEMS[itemId];
-    if (def?.isScratchCard) state.everSeenTicket = true;
-    if (def?.isMysteryBox) state.everSeenBox = true;
+  if (isRookiePackAll) {
+    const existingCount = existingBag.length + existingLoose.length;
+    let curCells =
+      existingBag.reduce((s, it) => s + (it.shape?.length || 1), 0) +
+      existingLoose.reduce((s, it) => s + (it.shape?.length || 1), 0);
+    let bulkyCount =
+      existingBag.filter((it) => (it.shape?.length || 1) >= 4).length +
+      existingLoose.filter((it) => (it.shape?.length || 1) >= 4).length;
+    const curNewDefs = [];
+    // Comfortable 17-cell target inside 20-cell vest bag (leaves >=3 slack cells so zero-stress packing!)
+    const rookieSoftMaxCells = Math.max(12, bagArea - 3);
+    // Reserve >=1 cell per remaining future dig so later digs never starve; Day 2 dig #5 also reserves 1 cell if ticket not yet seen
+    const futureDigReserve = state.digsLeft;
+
+    const fitsRookieBag = (candDef, strictInOrder = true) => {
+      const nextLoose = [...existingLooseDefs, ...curNewDefs, candDef];
+      // 1) Preferred: fits directly into the player's LIVE bag layout without rearranging!
+      if (canGreedyAutoPack(existingBag, nextLoose, bagCols, bagRows)) {
+        if (!strictInOrder) return true;
+        // Also ensure largest-first packing works cleanly
+        const bySize = [...nextLoose].sort((a, b) => (b.shape?.length || 1) - (a.shape?.length || 1));
+        if (canGreedyAutoPack(existingBag, bySize, bagCols, bagRows)) return true;
+      }
+      return false;
+    };
+
+    const fitsCleanBag = (candDef) => {
+      const allDefs = [...existingBagDefs, ...existingLooseDefs, ...curNewDefs, candDef];
+      const bySize = [...allDefs].sort((a, b) => (b.shape?.length || 1) - (a.shape?.length || 1));
+      return canGreedyAutoPack([], allDefs, bagCols, bagRows) && canGreedyAutoPack([], bySize, bagCols, bagRows);
+    };
+
+    const pickRookieItem = (extraCellReserve = 0, allowFallback = true) => {
+      const dist = computeLocationDropDistribution(loc, {
+        luckLv,
+        luckPctOverride: luckPct,
+        compendiumUnlocked: state.compendiumUnlocked || {},
+        activeEv,
+        spawnedCounts,
+      });
+      const maxCellsNow = rookieSoftMaxCells - futureDigReserve - extraCellReserve;
+      const withinBudget = dist.filter((d) => {
+        const len = d.def?.shape?.length || 1;
+        if (curCells + len > maxCellsNow) return false;
+        if (len >= 4 && bulkyCount >= 2) return false;
+        return true;
+      });
+      const liveFit = withinBudget.filter((d) => fitsRookieBag(d.def, true));
+      if (liveFit.length > 0) return pickWeightedFromEntries(liveFit);
+      const liveRelaxed = withinBudget.filter((d) => fitsRookieBag(d.def, false));
+      if (liveRelaxed.length > 0) return pickWeightedFromEntries(liveRelaxed);
+      const cleanFit = withinBudget.filter((d) => fitsCleanBag(d.def));
+      if (cleanFit.length > 0) return pickWeightedFromEntries(cleanFit);
+      if (!allowFallback) return null;
+      // Last-resort tiny 1x1 filler that fits into any single remaining hole in the 5x4 bag!
+      const tiny = dist.filter((d) => (d.def?.shape?.length || 1) === 1);
+      const tinyLive = tiny.filter((d) => fitsRookieBag(d.def, false));
+      if (tinyLive.length > 0) return pickWeightedFromEntries(tinyLive);
+      const tinyClean = tiny.filter((d) => fitsCleanBag(d.def));
+      if (tinyClean.length > 0) return pickWeightedFromEntries(tinyClean);
+      return tiny.length > 0 ? pickWeightedFromEntries(tiny) : pickWeightedFromEntries(dist);
+    };
+
+    // Always 1 well-sized item per dig; at most 1 modest double-drop per outing (total 5~6 items, NEVER 8~9!)
+    const firstId = pickRookieItem(0, true);
+    if (firstId) {
+      const def1 = ITEMS[firstId];
+      chosenIds.push(firstId);
+      spawnedCounts[firstId] = (spawnedCounts[firstId] || 0) + 1;
+      curCells += def1?.shape?.length || 1;
+      if ((def1?.shape?.length || 1) >= 4) bulkyCount += 1;
+      if (def1) curNewDefs.push(def1);
+      if (def1?.isScratchCard) state.everSeenTicket = true;
+      if (def1?.isMysteryBox) state.everSeenBox = true;
+    }
+
+    const totalDigsUsedSoFar = Math.max(1, getEffectiveDailyDigMax(state) - state.digsLeft);
+    const alreadyHadBonusDrop = existingCount >= totalDigsUsedSoFar;
+    const canBonusSecond =
+      !alreadyHadBonusDrop &&
+      existingCount + chosenIds.length < 6 &&
+      curCells + futureDigReserve + 2 <= rookieSoftMaxCells &&
+      Math.random() < 0.22;
+    if (canBonusSecond) {
+      const secondId = pickRookieItem(1, false);
+      if (secondId) {
+        const def2 = ITEMS[secondId];
+        if (def2 && (def2.shape?.length || 1) <= 2) {
+          chosenIds.push(secondId);
+          spawnedCounts[secondId] = (spawnedCounts[secondId] || 0) + 1;
+          curCells += def2.shape.length;
+          curNewDefs.push(def2);
+          if (def2.isScratchCard) state.everSeenTicket = true;
+          if (def2.isMysteryBox) state.everSeenBox = true;
+        }
+      }
+    }
+  } else {
+    const dropCount = rollDigDropCount() + (activeEv?.bonusDrops || 0);
+    for (let i = 0; i < dropCount; i++) {
+      const itemId = pickRandomItem();
+      chosenIds.push(itemId);
+      spawnedCounts[itemId] = (spawnedCounts[itemId] || 0) + 1;
+      const def = ITEMS[itemId];
+      if (def?.isScratchCard) state.everSeenTicket = true;
+      if (def?.isMysteryBox) state.everSeenBox = true;
+    }
   }
 
   // Rookie first-encounter protection (Review §6.1) + Implicit Event Boost Pity Guarantee:
@@ -1227,7 +1394,6 @@ export function executeDig(state) {
     state.eventDigProgress[loc.id] = prog;
   }
 
-  const curDay = state.day || 1;
   if (!state.everSeenTicket && ((curDay === 2 && state.digsLeft === 0) || curDay >= 3)) {
     let swapIdx = findSwappableDropIdx(false);
     if (swapIdx === -1 && curDay >= 2 && state.digsLeft === 0) {
