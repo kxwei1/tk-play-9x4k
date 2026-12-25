@@ -6379,7 +6379,7 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   animation: catCalloutBobEdge 1.9s ease-in-out infinite;
 }
 .cat-gift-callout.lift-above-buyer {
-  bottom: calc(100% + 26px);
+  bottom: calc(100% + 44px);
 }
 @keyframes catCalloutBobEdge {
   0%, 100% { transform: translateY(0); }

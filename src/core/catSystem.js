@@ -7,8 +7,8 @@
 // - Chronological 《深宫曲》-style per-cat memory log (相伴记事)
 // - Strictly ZERO garbage-pile / floating perches across all 11 scenes (solid ledges + multi-zone clean ground)
 
-import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=173';
-import { CAT_RIG_DATA } from './catRigData.js?v=173';
+import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=174';
+import { CAT_RIG_DATA } from './catRigData.js?v=174';
 
 export const CAT_FEED_COST = 1; // Strictly fixed ¥1 dried fish — NEVER scales with level!
 export const CAT_MAX_AFFINITY = 10;
@@ -337,99 +337,117 @@ export function isCatSystemUnlocked(state) {
 }
 
 // ============================================================================
-// Calibrated Grounded Perches Across ALL 11 Scenes
-// IRON RULE: Strictly SOLID architectural ledges (walls, roofs, awnings, pillars, beams)
-// OR CLEAN OPEN GROUND (never floating, NEVER on top of garbage bags!).
-// Every map has 6..9 multi-zone spots + subtle natural horizontal jitter!
+// Hand-Curated Grounded Perches Across ALL 11 Scenes (v1.6.14 Visual Audit)
+// IRON RULES:
+// 1. ZERO overlap with painted ground clutter (grass tufts, fallen leaves, ginkgo leaves, pebbles, tree shadows, cardboard).
+// 2. ZERO overlap with hanging vines, bushes, potted plants, spiked iron railings, or garbage bags.
+// 3. ZERO forced cramped bottom corners — every scene uses its own most natural iconic architecture (walls, pillars,
+//    roofs, awnings, AC units, notice-board roofs) + strictly spotless open mid-lane pavement!
 // ============================================================================
 export const HOME_PERCHES = [
-  // Solid left cream wall coping
-  { id: 'home_wall_left', u: 0.455, v: 0.278, layer: 'wall', scale: 0.82, narrow: false, jitterX: 10, safeWithBuyer: true, safeWithOverflow: true },
+  // Solid left cream courtyard wall coping (clear of gutter & left gate pillar)
+  { id: 'home_wall_left', u: 0.468, v: 0.276, layer: 'wall', scale: 0.82, narrow: false, jitterX: 8, safeWithBuyer: true, safeWithOverflow: true },
   // Solid right courtyard wall coping above blue trash bin (completely clear of NPC buyer & bin!)
-  { id: 'home_pillar_right', u: 0.890, v: 0.276, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8, safeWithBuyer: true, safeWithOverflow: true },
+  { id: 'home_pillar_right', u: 0.900, v: 0.267, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8, safeWithBuyer: true, safeWithOverflow: true },
+  // Right stone gatepost cap (available whenever buyer isn't standing in the gateway!)
+  { id: 'home_gate_pillar_r', u: 0.812, v: 0.249, layer: 'wall', scale: 0.78, narrow: true, jitterX: 0, safeWithBuyer: false, safeWithOverflow: true },
   // Clean open courtyard flagstones — center (safe with buyer & lifted compact overflow!)
-  { id: 'home_yard_center', u: 0.422, v: 0.446, layer: 'ground', scale: 0.96, narrow: false, jitterX: 10, safeWithBuyer: true, safeWithOverflow: true },
+  { id: 'home_yard_center', u: 0.412, v: 0.452, layer: 'ground', scale: 0.96, narrow: false, jitterX: 8, safeWithBuyer: true, safeWithOverflow: true },
   // Clean open courtyard flagstones — inside gate (avoided when buyer or compact overflow active)
-  { id: 'home_gate_front', u: 0.632, v: 0.466, layer: 'ground', scale: 0.98, narrow: false, jitterX: 10, safeWithBuyer: false, safeWithOverflow: false },
-  // Clean open courtyard flagstones — front-left
-  { id: 'home_yard_left', u: 0.265, v: 0.474, layer: 'ground', scale: 0.96, narrow: false, jitterX: 12, safeWithBuyer: true, safeWithOverflow: false },
-  // Clean open courtyard flagstones — near house doorway step
-  { id: 'home_door_step', u: 0.140, v: 0.466, layer: 'ground', scale: 0.94, narrow: false, jitterX: 6, safeWithBuyer: true, safeWithOverflow: false },
+  { id: 'home_gate_front', u: 0.638, v: 0.468, layer: 'ground', scale: 0.96, narrow: false, jitterX: 10, safeWithBuyer: false, safeWithOverflow: false },
+  // Clean open courtyard flagstones — front-left (clear of stacked cardboard & sack!)
+  { id: 'home_yard_left', u: 0.260, v: 0.482, layer: 'ground', scale: 0.96, narrow: false, jitterX: 12, safeWithBuyer: true, safeWithOverflow: false },
 ];
 
-function makeGroundSpots(prefix) {
-  return [
-    { id: `${prefix}_mid_left`, kind: 'midlane', side: 'left', scale: 0.88, narrow: false, jitterX: 10 },
-    { id: `${prefix}_mid_center`, kind: 'midlane', side: 'center', scale: 0.88, narrow: false, jitterX: 28 },
-    { id: `${prefix}_mid_right`, kind: 'midlane', side: 'right', scale: 0.88, narrow: false, jitterX: 10 },
-    { id: `${prefix}_low_left`, kind: 'lower_corner', side: 'left', scale: 0.86, narrow: false, jitterX: 6 },
-    { id: `${prefix}_low_right`, kind: 'lower_corner', side: 'right', scale: 0.86, narrow: false, jitterX: 6 },
+function makeCleanMidSpots(prefix, includeCenter = false) {
+  const spots = [
+    { id: `${prefix}_mid_left`, kind: 'midlane', side: 'left', scale: 0.88, narrow: false, jitterX: 8 },
+    { id: `${prefix}_mid_right`, kind: 'midlane', side: 'right', scale: 0.88, narrow: false, jitterX: 8 },
   ];
+  if (includeCenter) {
+    spots.splice(1, 0, { id: `${prefix}_mid_center`, kind: 'midlane', side: 'center', scale: 0.88, narrow: false, jitterX: 20 });
+  }
+  return spots;
 }
 
 export const SITE_PERCHES = {
+  // Lv.1 老居民楼: Long sunlit cream brick wall (clear of left vine u<0.35!) + right pillar cap + spotless mid pavement (ZERO bottom grass/leaf corners!)
   residential: [
-    { id: 'res_wall_left', u: 0.34, v: 0.194, layer: 'wall', scale: 0.82, narrow: false, jitterX: 10 },
-    { id: 'res_wall_mid', u: 0.52, v: 0.194, layer: 'wall', scale: 0.82, narrow: false, jitterX: 12 },
-    { id: 'res_wall_right', u: 0.74, v: 0.194, layer: 'wall', scale: 0.82, narrow: false, jitterX: 10 },
-    ...makeGroundSpots('res'),
+    { id: 'res_wall_1', u: 0.39, v: 0.191, layer: 'wall', scale: 0.82, narrow: false, jitterX: 6 },
+    { id: 'res_wall_2', u: 0.50, v: 0.191, layer: 'wall', scale: 0.82, narrow: false, jitterX: 8 },
+    { id: 'res_wall_3', u: 0.62, v: 0.191, layer: 'wall', scale: 0.82, narrow: false, jitterX: 8 },
+    { id: 'res_wall_4', u: 0.74, v: 0.191, layer: 'wall', scale: 0.82, narrow: false, jitterX: 6 },
+    { id: 'res_pillar_r', u: 0.875, v: 0.175, layer: 'wall', scale: 0.78, narrow: true, jitterX: 0 },
+    ...makeCleanMidSpots('res', false),
   ],
+  // Lv.2 大学城宿舍: Solid flat wooden notice-board roof + spotless blue-grey campus asphalt (ZERO spiked fence, ZERO ginkgo leaf corners!)
   university: [
-    { id: 'uni_fence_left', u: 0.20, v: 0.234, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8 },
-    { id: 'uni_board_left', u: 0.67, v: 0.228, layer: 'wall', scale: 0.80, narrow: false, jitterX: 6 },
-    { id: 'uni_board_right', u: 0.75, v: 0.228, layer: 'wall', scale: 0.80, narrow: false, jitterX: 6 },
-    ...makeGroundSpots('uni'),
+    { id: 'uni_board_left', u: 0.67, v: 0.220, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
+    { id: 'uni_board_right', u: 0.755, v: 0.220, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
+    ...makeCleanMidSpots('uni', true),
   ],
+  // Lv.3 商业街后巷: Back brick wall (clear of vine) + shutter-shop roof (clear of pots/boxes) + outdoor AC box top + spotless mid concrete
   commercial: [
-    { id: 'com_wall_left', u: 0.35, v: 0.162, layer: 'wall', scale: 0.78, narrow: false, jitterX: 10 },
-    { id: 'com_roof_left', u: 0.62, v: 0.167, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8 },
-    { id: 'com_roof_right', u: 0.73, v: 0.167, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8 },
-    { id: 'com_ac_unit', u: 0.825, v: 0.193, layer: 'wall', scale: 0.74, narrow: true, jitterX: 0 },
-    ...makeGroundSpots('com'),
+    { id: 'com_wall_left', u: 0.25, v: 0.163, layer: 'wall', scale: 0.80, narrow: false, jitterX: 6 },
+    { id: 'com_wall_mid', u: 0.36, v: 0.163, layer: 'wall', scale: 0.80, narrow: false, jitterX: 6 },
+    { id: 'com_roof_mid', u: 0.67, v: 0.134, layer: 'wall', scale: 0.78, narrow: false, jitterX: 6 },
+    { id: 'com_roof_right', u: 0.745, v: 0.134, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
+    { id: 'com_ac_unit', u: 0.825, v: 0.166, layer: 'wall', scale: 0.72, narrow: true, jitterX: 0 },
+    ...makeCleanMidSpots('com', false),
   ],
+  // Lv.4 潮玩厂尾货仓: Sloped mint-striped awning upper rail + spotless sunlit white tiled plaza (ZERO rooftop planter overlap!)
   toyfactory: [
-    { id: 'toy_roof_left', u: 0.32, v: 0.162, layer: 'wall', scale: 0.78, narrow: false, jitterX: 10 },
-    { id: 'toy_awning_left', u: 0.59, v: 0.184, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
-    { id: 'toy_awning_right', u: 0.73, v: 0.184, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
-    ...makeGroundSpots('toy'),
+    { id: 'toy_awning_l', u: 0.58, v: 0.174, layer: 'wall', scale: 0.78, narrow: false, jitterX: 5 },
+    { id: 'toy_awning_m', u: 0.68, v: 0.180, layer: 'wall', scale: 0.78, narrow: false, jitterX: 5 },
+    { id: 'toy_awning_r', u: 0.775, v: 0.186, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
+    ...makeCleanMidSpots('toy', true),
   ],
+  // Lv.5 科技园写字楼: 100% spotless modern granite plaza (ZERO distant skyscraper roofs, ZERO left tree-shadow corners!)
   techpark: [
-    // 100% CLEAN OPEN PLAZA PAVEMENT ONLY — ZERO garbage-pile spots, ZERO distant high-rise roof cats!
-    { id: 'tec_mid_left', kind: 'midlane', side: 'left', scale: 0.88, narrow: false, jitterX: 10 },
-    { id: 'tec_mid_center_l', kind: 'midlane', side: 'center_l', scale: 0.88, narrow: false, jitterX: 14 },
-    { id: 'tec_mid_center_r', kind: 'midlane', side: 'center_r', scale: 0.88, narrow: false, jitterX: 14 },
-    { id: 'tec_mid_right', kind: 'midlane', side: 'right', scale: 0.88, narrow: false, jitterX: 10 },
-    { id: 'tec_low_left', kind: 'lower_corner', side: 'left', scale: 0.86, narrow: false, jitterX: 6 },
-    { id: 'tec_low_right', kind: 'lower_corner', side: 'right', scale: 0.86, narrow: false, jitterX: 6 },
+    { id: 'tec_mid_left', kind: 'midlane', side: 'left', scale: 0.88, narrow: false, jitterX: 8 },
+    { id: 'tec_mid_center_l', kind: 'midlane', side: 'center_l', scale: 0.88, narrow: false, jitterX: 12 },
+    { id: 'tec_mid_center_r', kind: 'midlane', side: 'center_r', scale: 0.88, narrow: false, jitterX: 12 },
+    { id: 'tec_mid_right', kind: 'midlane', side: 'right', scale: 0.88, narrow: false, jitterX: 8 },
   ],
+  // Lv.6 青瓷古窑坡: Classic grey-tile courtyard wall ridge (clear of vine & chimney!) + spotless flagstone walkway
   kiln: [
-    { id: 'kiln_wall_left', u: 0.28, v: 0.158, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
-    { id: 'kiln_wall_mid', u: 0.44, v: 0.158, layer: 'wall', scale: 0.78, narrow: false, jitterX: 10 },
-    { id: 'kiln_wall_right', u: 0.57, v: 0.158, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
-    ...makeGroundSpots('kiln'),
+    { id: 'kiln_wall_1', u: 0.24, v: 0.149, layer: 'wall', scale: 0.78, narrow: false, jitterX: 5 },
+    { id: 'kiln_wall_2', u: 0.34, v: 0.149, layer: 'wall', scale: 0.78, narrow: false, jitterX: 6 },
+    { id: 'kiln_wall_3', u: 0.44, v: 0.149, layer: 'wall', scale: 0.78, narrow: false, jitterX: 6 },
+    { id: 'kiln_wall_4', u: 0.535, v: 0.149, layer: 'wall', scale: 0.78, narrow: false, jitterX: 5 },
+    ...makeCleanMidSpots('kiln', false),
   ],
+  // Lv.7 花园小区: Long flat green carport shed roof top + spotless mid courtyard pavement
   apartment: [
-    { id: 'apt_shed_left', u: 0.28, v: 0.168, layer: 'wall', scale: 0.80, narrow: false, jitterX: 10 },
-    { id: 'apt_shed_mid', u: 0.50, v: 0.168, layer: 'wall', scale: 0.80, narrow: false, jitterX: 12 },
-    { id: 'apt_shed_right', u: 0.72, v: 0.168, layer: 'wall', scale: 0.80, narrow: false, jitterX: 10 },
-    ...makeGroundSpots('apt'),
+    { id: 'apt_shed_1', u: 0.23, v: 0.146, layer: 'wall', scale: 0.78, narrow: false, jitterX: 6 },
+    { id: 'apt_shed_2', u: 0.36, v: 0.146, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
+    { id: 'apt_shed_3', u: 0.50, v: 0.146, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
+    { id: 'apt_shed_4', u: 0.64, v: 0.146, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
+    { id: 'apt_shed_5', u: 0.77, v: 0.146, layer: 'wall', scale: 0.78, narrow: false, jitterX: 6 },
+    ...makeCleanMidSpots('apt', false),
   ],
+  // Lv.8 影视城道具库: Left/right studio pillar caps + door lintel corners flanking (never covering!) the film-reel emblem + spotless floor
   filmstudio: [
-    { id: 'film_wall_mid', u: 0.44, v: 0.171, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8 },
-    { id: 'film_door_left', u: 0.635, v: 0.185, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
-    { id: 'film_door_right', u: 0.775, v: 0.185, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
-    ...makeGroundSpots('film'),
+    { id: 'film_cap_left', u: 0.53, v: 0.133, layer: 'wall', scale: 0.74, narrow: true, jitterX: 0 },
+    { id: 'film_cap_right', u: 0.875, v: 0.133, layer: 'wall', scale: 0.74, narrow: true, jitterX: 0 },
+    { id: 'film_door_left', u: 0.625, v: 0.175, layer: 'wall', scale: 0.74, narrow: false, jitterX: 2 },
+    { id: 'film_door_right', u: 0.785, v: 0.175, layer: 'wall', scale: 0.74, narrow: false, jitterX: 2 },
+    ...makeCleanMidSpots('film', true),
   ],
+  // Lv.9 创意实木工坊: Striped workshop awning top + clean flat wooden roof ridge (clear of right vine & recessed beam!) + spotless mid floor
   woodshop: [
-    { id: 'wood_beam_left', u: 0.29, v: 0.167, layer: 'wall', scale: 0.78, narrow: false, jitterX: 10 },
-    { id: 'wood_beam_mid', u: 0.54, v: 0.167, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
-    { id: 'wood_beam_right', u: 0.68, v: 0.167, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
-    ...makeGroundSpots('wood'),
+    { id: 'wood_awning_l', u: 0.255, v: 0.171, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
+    { id: 'wood_awning_r', u: 0.350, v: 0.171, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
+    { id: 'wood_roof_l', u: 0.34, v: 0.120, layer: 'wall', scale: 0.76, narrow: false, jitterX: 6 },
+    { id: 'wood_roof_mid', u: 0.50, v: 0.120, layer: 'wall', scale: 0.76, narrow: false, jitterX: 8 },
+    { id: 'wood_roof_r', u: 0.65, v: 0.120, layer: 'wall', scale: 0.76, narrow: false, jitterX: 6 },
+    ...makeCleanMidSpots('wood', true),
   ],
+  // Lv.10 半山别墅区: 2 grand unobstructed cream-stone gate pillar caps + spotless sunlit villa driveway (ZERO spiked fence, ZERO flower bushes!)
   villa: [
-    { id: 'vil_pillar_left', u: 0.355, v: 0.228, layer: 'wall', scale: 0.82, narrow: true, jitterX: 0 },
-    { id: 'vil_pillar_right', u: 0.645, v: 0.228, layer: 'wall', scale: 0.82, narrow: true, jitterX: 0 },
-    ...makeGroundSpots('vil'),
+    { id: 'vil_pillar_l', u: 0.358, v: 0.205, layer: 'wall', scale: 0.80, narrow: true, jitterX: 0 },
+    { id: 'vil_pillar_r', u: 0.642, v: 0.205, layer: 'wall', scale: 0.80, narrow: true, jitterX: 0 },
+    ...makeCleanMidSpots('vil', true),
   ],
 };
 
@@ -502,28 +520,33 @@ export function resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout, ji
   } = layout || {};
 
   if (perch.kind === 'midlane') {
-    // Open sunlit pavement BETWEEN the ground grid and the bag/tricycle!
+    // Open spotless sunlit pavement BETWEEN the ground grid and the bag/tricycle!
     const isCenterSpot = perch.side === 'center' || perch.side === 'center_l' || perch.side === 'center_r';
-    // Center spots stay above both page-dots (`groundBot`) and handlebar/top rim (`bagVisTop - 4`).
-    // Left/right shoulders sit clear of centered page-dots (`groundGridBot`)!
-    // ONLY T4..T6 tricycles have narrow center handlebars with open floor flanks; T3 wire cart is full-width to `bagVisTop`!
-    const railPad = containerTier >= 6 ? 38 : containerTier >= 5 ? 24 : 20;
+    // Measured exact alpha-silhouette flank top clearance for every container tier T1..T6:
+    // T1 vest bag & T2 woven sack curve inward at the upper shoulders, leaving spotless open concrete at x=50/364!
+    // T3 wire cart is full-width to bagVisTop; T4..T6 tricycles have narrow center handlebars with open flanks!
+    const flankCeilingByTier = {
+      1: dynamicBagTop - 30,
+      2: dynamicBagTop - 25,
+      3: bagVisTop - 4,
+      4: Math.max(bagVisTop + 16, dynamicBagTop - 24),
+      5: Math.max(bagVisTop + 16, dynamicBagTop - 16),
+      6: Math.max(bagVisTop + 16, dynamicBagTop - 41),
+    };
     const ceilingY = isCenterSpot
       ? bagVisTop - 4
-      : containerTier >= 4
-        ? Math.max(bagVisTop + 16, dynamicBagTop - railPad)
-        : bagVisTop - 4;
+      : (flankCeilingByTier[containerTier] ?? bagVisTop - 4);
     const topFloorY = isCenterSpot ? groundBot : groundGridBot;
     const availH = ceilingY - 2 - (topFloorY + 4);
-    if (availH < 40) return null; // Zero overlap guaranteed!
+    if (availH < 34) return null; // Zero overlap guaranteed!
     const fitH = Math.min(heightPx, Math.floor(availH));
     const minBottomY = topFloorY + fitH + 4;
     const maxBottomY = ceilingY - 2;
     const baseX =
       perch.side === 'left'
-        ? 52
+        ? 50
         : perch.side === 'right'
-          ? 362
+          ? 364
           : perch.side === 'center_l'
             ? 148
             : perch.side === 'center_r'
@@ -557,8 +580,8 @@ export function resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout, ji
   if (x < 36 || x > stageW - 36) return null;
   const maxY = dynamicGroundTop - 6;
   if (pt.y > maxY) return null;
-  const minTopY = skyPad + (hasEventStrip ? 74 : 46);
-  if (pt.y - heightPx < minTopY - 8) return null;
+  const minTopY = skyPad + (hasEventStrip ? 76 : 48);
+  if (pt.y - heightPx < minTopY - 4) return null;
 
   return { x, bottomY: Math.round(pt.y), heightPx, narrow: !!perch.narrow, layer: perch.layer || 'wall' };
 }
@@ -721,7 +744,7 @@ function pickRandom(arr, rng = Math.random) {
 function pickInitialPoseForPerch(perch, rng = Math.random) {
   // NEVER spawn belly-up on any wall/roof/awning/pillar! Belly is strictly earned on open ground!
   // On narrow spots & lower corners flanking bags, stick to cozy sit / loaf (idle2) so cats never look like walking into bags!
-  if (perch?.narrow || perch?.layer === 'wall' || perch?.kind === 'lower_corner' || perch?.id === 'home_door_step') {
+  if (perch?.narrow || perch?.layer === 'wall' || perch?.kind === 'lower_corner') {
     return pickRandom(['sit', 'sit', 'idle2', 'idle2'], rng) || 'sit';
   }
   return pickRandom(['sit', 'sit', 'idle2', 'walk'], rng) || 'sit';
@@ -845,7 +868,11 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
   }
 
   const validPerches = layout
-    ? perches.filter((p) => resolvePerchLayout('junkyard', p, residents[0], 'sit', layout, 0) !== null)
+    ? perches.filter(
+        (p) =>
+          resolvePerchLayout('junkyard', p, residents[0], 'sit', layout, 0) !== null ||
+          resolvePerchLayout('junkyard', p, residents[0], 'idle2', layout, 0) !== null
+      )
     : perches;
   const usablePerches = validPerches.length > 0 ? validPerches : perches;
 
@@ -901,10 +928,14 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
     const p = pickRandom(avail, rng);
     usedPerches.add(p.id);
     chosenPts.push(approxPerchPt(p));
+    let initPose = pickInitialPoseForPerch(p, rng);
+    if (layout && !resolvePerchLayout('junkyard', p, cat, initPose, layout, 0)) {
+      initPose = resolvePerchLayout('junkyard', p, cat, 'idle2', layout, 0) ? 'idle2' : 'sit';
+    }
     spawns.push({
       catId: cat.id,
       perchId: p.id,
-      initPose: pickInitialPoseForPerch(p, rng),
+      initPose,
       flip: rng() < 0.45,
       jitter: Number(((rng() * 2 - 1) * 0.85).toFixed(2)),
     });
@@ -1036,7 +1067,7 @@ export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact 
   if (eligibleIdx >= 0) {
     const [pg] = cs.pendingGifts.splice(eligibleIdx, 1);
     const gift = pg.preRolledGift || buildGratitudeGiftForCat(state, pg.catId, pg.fromSiteId, rng);
-    const prefIds = ['home_gate_front', 'home_yard_center', 'home_yard_left', 'home_door_step', 'home_wall_left', 'home_pillar_right'];
+    const prefIds = ['home_gate_front', 'home_yard_center', 'home_yard_left', 'home_wall_left', 'home_pillar_right', 'home_gate_pillar_r'];
     const perch = prefIds.map((id) => poolPerches.find((p) => p.id === id)).find(Boolean) || poolPerches[0];
     if (perch) {
       usedCatIds.add(pg.catId);

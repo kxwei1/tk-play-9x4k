@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=173';
+} from './core/gameConfig.js?v=174';
 import {
   CAT_FEED_COST,
   CAT_MAX_AFFINITY,
@@ -37,12 +37,12 @@ import {
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=173';
+} from './core/catSystem.js?v=174';
 import {
   mountLivingCatCanvas,
   triggerCatLivingReaction,
   clearAllCatAnimReactions,
-} from './core/catAnimator.js?v=173';
+} from './core/catAnimator.js?v=174';
 import {
   createDefaultStats,
   nextUid,
@@ -88,8 +88,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=173';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=173';
+} from './core/gameEngine.js?v=174';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=174';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
