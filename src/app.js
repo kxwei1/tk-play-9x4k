@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=171';
+} from './core/gameConfig.js?v=172';
 import {
   CAT_FEED_COST,
   CAT_MAX_AFFINITY,
@@ -37,7 +37,7 @@ import {
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=171';
+} from './core/catSystem.js?v=172';
 import {
   createDefaultStats,
   nextUid,
@@ -83,8 +83,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=171';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=171';
+} from './core/gameEngine.js?v=172';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=172';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -8327,16 +8327,34 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
 
 function mountSceneCats(layer, sceneKind, layout) {
   if (!layer) return;
+  const cs = ensureCatState(state);
   let entries = [];
   let perchPool = [];
+  let justArrived = false;
   if (sceneKind === 'home') {
+    const stamp = `${state.day || 1}_${state.phase || 'morning'}`;
+    const wasStamped = cs.courtyard?.stamp === stamp;
     entries = ensureCourtyardCats(state, {
       buyerHere: !!layout.buyerHere,
       overflowCompact: !!layout.overflowCompact,
     });
+    if (!wasStamped && cs.courtyard?.stamp === stamp) {
+      saveState();
+    }
     perchPool = HOME_PERCHES;
   } else {
+    const day = state.day || 1;
+    const wasCached = !!(
+      cs.dailySite?.[layout.siteId]?.day === day && Array.isArray(cs.dailySite[layout.siteId].spawns)
+    );
+    // Wait until the 360ms dig reveal completes so cats appear naturally right as rummaging finishes!
+    if (!wasCached && ui.isDigging) return;
     entries = ensureSiteCatsForToday(state, layout.siteId, layout);
+    const isFreshRoll = !wasCached && cs.dailySite?.[layout.siteId]?.day === day;
+    if (isFreshRoll) {
+      saveState();
+      justArrived = entries.length > 0;
+    }
     perchPool = SITE_PERCHES[layout.siteId] || [];
   }
   if (!entries || !entries.length) return;
@@ -8396,6 +8414,7 @@ function mountSceneCats(layer, sceneKind, layout) {
     }
   }
 
+  let arriveIdx = 0;
   for (const item of plan) {
     if (!item || !item.box || !item.perch) continue;
     const { ent, catDef, idlePose, ov, activePose, jitter, perch, box } = item;
@@ -8415,7 +8434,11 @@ function mountSceneCats(layer, sceneKind, layout) {
     const wrap = document.createElement('div');
     wrap.className = `scene-cat-wrap pose-${activePose} ${box.narrow ? 'is-narrow-perch' : ''} ${
       isEveningTint ? 'is-evening-tint' : ''
-    } ${ent.gift ? 'has-cat-gift' : ''} ${animCls}`;
+    } ${ent.gift ? 'has-cat-gift' : ''} ${justArrived ? 'is-cat-arriving' : ''} ${animCls}`;
+    if (justArrived && arriveIdx > 0) {
+      wrap.style.animationDelay = `${arriveIdx * 110}ms`;
+    }
+    arriveIdx += 1;
     wrap.dataset.catId = catDef.id;
     wrap.dataset.perchId = perch.id;
     wrap.dataset.idlePose = idlePose;

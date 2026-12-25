@@ -6245,6 +6245,13 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
 .scene-cat-wrap.is-selected {
   z-index: 24;
 }
+.scene-cat-wrap.is-cat-arriving {
+  animation: catArriveSoft 0.38s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+@keyframes catArriveSoft {
+  0% { opacity: 0; transform: translate(-50%, calc(-100% + 5px)) scale(0.9); }
+  100% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
 .scene-cat-wrap.is-evening-tint .scene-cat-img {
   filter: brightness(0.95) saturate(0.96);
 }

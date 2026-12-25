@@ -12,13 +12,14 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './gameConfig.js?v=171';
+} from './gameConfig.js?v=172';
 import {
   createDefaultCatState,
   ensureCatState,
+  markSiteDugToday,
   ensureCourtyardCats,
   preserveUnclaimedCourtyardGifts,
-} from './catSystem.js?v=171';
+} from './catSystem.js?v=172';
 
 export function roundToTenth(val) {
   return Math.round(((val || 0) + 1e-9) * 10) / 10;
@@ -1190,6 +1191,7 @@ export function executeDig(state) {
   const spawnedCounts = countOutingSpawnedByItem(state);
 
   state.digsLeft -= 1;
+  markSiteDugToday(state, loc.id);
   awardXp(state, 1);
 
   const curDay = state.day || 1;

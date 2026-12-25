@@ -7,7 +7,7 @@
 // - Chronological 《深宫曲》-style per-cat memory log (相伴记事)
 // - Strictly ZERO garbage-pile / floating perches across all 11 scenes (solid ledges + multi-zone clean ground)
 
-import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=171';
+import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=172';
 
 export const CAT_FEED_COST = 1; // Strictly fixed ¥1 dried fish — NEVER scales with level!
 export const CAT_MAX_AFFINITY = 10;
@@ -566,8 +566,9 @@ export function createDefaultCatState() {
   return {
     met: {},          // catId -> { metDay, metSiteId, affinity(0..10), feeds, pets, lastFedDay, lastPetLogDay, giftsGiven, warmGiftIds[], logs[] }
     dailySite: {},    // siteId -> { day, spawns: [{ catId, perchId, initPose, flip, jitter }] }
-    dailyCatRoll: { day: 0, activeSiteId: null, hasCatToday: false, eventRolled: false }, // At most ONE site per day spawns stray cats (ZERO map-hop farming!)
-    siteDryStreak: 0, // Consecutive outing days with 0 street cats (gentle pity at 4 dry days)
+    dugSitesToday: { day: 0, siteIds: [] }, // Sites where player actually clicked 翻找 today (cats only appear after digging!)
+    dailyCatRoll: { day: 0, activeSiteId: null, hasCatToday: false }, // At most ONE site per day rolls/spawns stray cats (ZERO map-hop farming!)
+    siteDryStreak: 0, // Consecutive outing days with 0 street cats (pity at 4 dry days)
     courtyard: {
       stamp: '',
       visitors: [],   // [{ catId, perchId, initPose, flip, jitter, gift: null | { kind, itemId?, warmGiftId?, fromSiteId? } }]
@@ -671,14 +672,24 @@ export function ensureCatState(state) {
   c.met = cleanMet;
 
   if (!c.dailySite || typeof c.dailySite !== 'object' || Array.isArray(c.dailySite)) c.dailySite = {};
+  if (!c.dugSitesToday || typeof c.dugSitesToday !== 'object' || Array.isArray(c.dugSitesToday)) {
+    c.dugSitesToday = { day: 0, siteIds: [] };
+  }
+  c.dugSitesToday = {
+    day: Math.max(0, Math.floor(Number(c.dugSitesToday.day) || 0)),
+    siteIds: Array.isArray(c.dugSitesToday.siteIds)
+      ? Array.from(
+          new Set(c.dugSitesToday.siteIds.filter((s) => typeof s === 'string' && LOCATIONS.some((l) => l.id === s)))
+        )
+      : [],
+  };
   if (!c.dailyCatRoll || typeof c.dailyCatRoll !== 'object' || Array.isArray(c.dailyCatRoll)) {
-    c.dailyCatRoll = { day: 0, activeSiteId: null, hasCatToday: false, eventRolled: false };
+    c.dailyCatRoll = { day: 0, activeSiteId: null, hasCatToday: false };
   }
   c.dailyCatRoll = {
     day: Math.max(0, Math.floor(Number(c.dailyCatRoll.day) || 0)),
     activeSiteId: typeof c.dailyCatRoll.activeSiteId === 'string' ? c.dailyCatRoll.activeSiteId : null,
     hasCatToday: !!c.dailyCatRoll.hasCatToday,
-    eventRolled: !!c.dailyCatRoll.eventRolled,
   };
   c.siteDryStreak = Number.isFinite(Number(c.siteDryStreak)) && Number(c.siteDryStreak) >= 0 ? Math.min(20, Math.floor(Number(c.siteDryStreak))) : 0;
   c.lastCasualCourtyardDay = Math.max(0, Math.floor(Number(c.lastCasualCourtyardDay) || 0));
@@ -712,16 +723,39 @@ function pickInitialPoseForPerch(perch, rng = Math.random) {
   return pickRandom(['sit', 'sit', 'idle2', 'walk'], rng) || 'sit';
 }
 
+export function markSiteDugToday(state, siteId) {
+  if (!state || !siteId) return;
+  const cs = ensureCatState(state);
+  const day = state.day || 1;
+  if (cs.dugSitesToday.day !== day) {
+    cs.dugSitesToday = { day, siteIds: [siteId] };
+  } else if (!cs.dugSitesToday.siteIds.includes(siteId)) {
+    cs.dugSitesToday.siteIds.push(siteId);
+  }
+}
+
+export function hasDugSiteToday(state, siteId) {
+  if (!state || !siteId) return false;
+  const cs = ensureCatState(state);
+  const day = state.day || 1;
+  return cs.dugSitesToday.day === day && cs.dugSitesToday.siteIds.includes(siteId);
+}
+
 // ============================================================================
 // Scavenging Site Daily Spawn (Unlocked ONLY after first buyer visit/income!)
-// Holistic Cat Pacing Architecture:
-// 1. Global Daily Cap: STRICTLY at most 1 cat-bearing site per day across ALL 10 maps (ZERO map-hop farming!).
-// 2. Normal Outings: Cozy Easter-egg cadence (~35% of days, ~2.8d mean gap, 4-day pity; 86% 1 cat / 14% 2 cats).
-// 3. Special Event Catch-Up: Visiting today's single active special-event site (especially 老居民楼 or any map
-//    that still has unmet / <3 affinity residents) boosts encounter rate to 85%~90% so earlier-map cats remain
-//    smoothly befriendable via events even after you progress to higher maps!
-// 4. Smart Resident Weighting: When spawning 1 cat at a map, prefers residents still <3/10 (~78%) so both cats
-//    on a map organically reach familiar (3/10 -> courtyard visits) without getting stuck on one cat.
+// Holistic Cat Pacing Architecture (v1.6.12 — 100% Decoupled from Special Events):
+// 1. Dig-Triggered Arrival: Simply entering a site spawns 0 cats! Cats only roll & pad into view after
+//    actually clicking「翻找」at that site today (kills zero-dig map-peeking completely).
+// 2. Strict Global 1-Roll / Day Cap: Across ALL 10 maps, only the FIRST site you actually dig at today
+//    triggers today's neighborhood cat roll (splitting 5 digs across 5 maps gives ZERO extra rolls!).
+// 3. Plan 2 Earlier-Map Catch-Up (NO Special-Event Coupling):
+//    - Returning to an earlier map (reqLevel < state.level) that still has unfamiliar (<3/10) residents:
+//      60% encounter chance (80% at dry=3, 100% at dry>=4 pity), spawning 1 or 2 cats randomly
+//      (60% chance of BOTH cats together when both are <3/10, rising to 75% on pity!).
+//    - Normal frontier outing (or already-familiar map): ~35.7% everyday Easter-egg cadence
+//      (18/30/45/70/100%, strict <=4 dry days), spawning 1 or 2 cats randomly (30% both normally,
+//      42% at dry=3, 60% on dry>=4 pity!).
+// 4. Smart Resident Weighting: When 1 cat spawns, prefers unmet / <3/10 resident (~78%).
 // ============================================================================
 export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.random) {
   const cs = ensureCatState(state);
@@ -733,6 +767,11 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
     return cached.spawns;
   }
 
+  // Cats NEVER spawn merely from entering a map without digging!
+  if (!hasDugSiteToday(state, siteId)) {
+    return [];
+  }
+
   const residents = getCatsForSite(siteId);
   const perches = SITE_PERCHES[siteId] || [];
   if (!residents.length || !perches.length) {
@@ -740,64 +779,49 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
     return [];
   }
 
-  const hasActiveEventHere = !!(state.dailyEvents && state.dailyEvents[siteId]);
-  const hasUnfamiliarResident = residents.some((c) => (cs.met[c.id]?.affinity || 0) < CAT_COURTYARD_MIN_AFFINITY);
-
-  // Enforce global 1-cat-site/day cap!
-  // Only exception: if an earlier normal site today rolled 0 cats (`hasCatToday === false`), today's SINGLE active
-  // special-event site still gets one boosted event roll (cannot be farmed since at most 1 site has an event per day!).
+  // Strict global 1-roll / 1-cat-site per day cap (ZERO map-hopping farm, ZERO special-event coupling!)
   if (cs.dailyCatRoll.day === day && cs.dailyCatRoll.activeSiteId !== siteId) {
-    const allowSingleEventBonusRoll = hasActiveEventHere && !cs.dailyCatRoll.hasCatToday && !cs.dailyCatRoll.eventRolled;
-    if (!allowSingleEventBonusRoll) {
-      cs.dailySite[siteId] = { day, spawns: [] };
-      return [];
-    }
+    cs.dailySite[siteId] = { day, spawns: [] };
+    return [];
   }
 
   let count = 0;
   const dry = cs.siteDryStreak || 0;
-  const isEventBonusRetry = cs.dailyCatRoll.day === day && hasActiveEventHere && !cs.dailyCatRoll.hasCatToday;
   const siteLoc = LOCATIONS.find((l) => l.id === siteId);
   const isEarlierMapReturn = !!siteLoc && (siteLoc.reqLevel || 1) < (state.level || 1);
   const unfamiliarCount = residents.filter((c) => (cs.met[c.id]?.affinity || 0) < CAT_COURTYARD_MIN_AFFINITY).length;
 
   if (!cs.firstUnlockSeen && Object.keys(cs.met).length === 0) {
-    // First scavenging trip right after cats unlock guarantees 1 welcoming cat encounter!
-    count = 1;
+    // First real dig right after cats unlock guarantees a welcoming encounter (random 1 or 2 cats!)
+    count = rng() < 0.30 ? Math.min(2, residents.length) : 1;
     cs.firstUnlockSeen = true;
     cs.siteDryStreak = 0;
-  } else if (hasActiveEventHere) {
-    // Active Special Event boosts neighborhood liveliness:
-    // - Returning to 老居民楼 / any earlier map during its special event while cats are still <3/10:
-    //   100% encounter & ~70% chance BOTH residents greet you so old-map cats never fall behind!
-    // - Current frontier map special event with <3/10 cats: 85% encounter (~32% both)!
-    // - All cats here already familiar (>=3/10): 50% gentle boost (100% if dry >= 4 pity!).
-    const eventChance =
-      dry >= 4
-        ? 1.0
-        : hasUnfamiliarResident
-          ? isEarlierMapReturn || siteId === 'residential'
-            ? 1.0
-            : 0.85
-          : 0.50;
-    if (rng() < eventChance) {
+  } else if (isEarlierMapReturn && unfamiliarCount > 0) {
+    // Plan 2: Returning to an earlier map whose resident(s) are still <3/10 gets a friendly 60% catch-up chance
+    // (100% decoupled from special events!) plus generous random 1~2 cat dual appearances!
+    const returnChance = dry >= 4 ? 1.0 : dry === 3 ? 0.80 : 0.60;
+    if (rng() < returnChance) {
       const doubleChance =
-        unfamiliarCount >= 2 && (isEarlierMapReturn || siteId === 'residential')
-          ? 0.72
-          : hasUnfamiliarResident
-            ? 0.30
-            : 0.14;
+        unfamiliarCount >= 2
+          ? dry >= 4
+            ? 0.75
+            : 0.60
+          : dry >= 4
+            ? 0.55
+            : 0.35;
       count = rng() < doubleChance ? Math.min(2, residents.length) : 1;
       cs.siteDryStreak = 0;
     } else {
       count = 0;
-      if (!isEventBonusRetry) cs.siteDryStreak = dry + 1;
+      cs.siteDryStreak = dry + 1;
     }
   } else {
-    // Normal outing: occasional cozy Easter-egg rhythm (~33-36% of outings, ~2.8d mean interval, strict 4-day pity)
+    // Normal frontier outing: occasional cozy Easter-egg rhythm (~35.7% of outing days, strict <=4 dry days)
+    // Spawns 1 or 2 cats randomly, with boosted 2-cat chance on high dry streaks / 4-day pity!
     const appearChance = dry >= 4 ? 1.0 : dry === 3 ? 0.70 : dry === 2 ? 0.45 : dry === 1 ? 0.30 : 0.18;
     if (rng() < appearChance) {
-      count = rng() < 0.86 ? 1 : Math.min(2, residents.length);
+      const doubleChance = dry >= 4 ? 0.60 : dry === 3 ? 0.42 : 0.30;
+      count = rng() < doubleChance ? Math.min(2, residents.length) : 1;
       cs.siteDryStreak = 0;
     } else {
       count = 0;
@@ -807,9 +831,8 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
 
   cs.dailyCatRoll = {
     day,
-    activeSiteId: count > 0 ? siteId : cs.dailyCatRoll.day === day ? cs.dailyCatRoll.activeSiteId : null,
-    hasCatToday: count > 0 || (cs.dailyCatRoll.day === day && !!cs.dailyCatRoll.hasCatToday),
-    eventRolled: hasActiveEventHere || (cs.dailyCatRoll.day === day && !!cs.dailyCatRoll.eventRolled),
+    activeSiteId: count > 0 ? siteId : null,
+    hasCatToday: count > 0,
   };
 
   if (count === 0) {
