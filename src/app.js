@@ -13,25 +13,31 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=167';
+} from './core/gameConfig.js?v=168';
 import {
   CAT_FEED_COST,
+  CAT_MAX_AFFINITY,
+  CAT_WARM_GIFTS,
+  WARM_GIFT_BY_ID,
   CAT_ROSTER,
   CAT_BY_ID,
   HOME_PERCHES,
   SITE_PERCHES,
+  getCatAffinityTone,
   getCatsForSite,
   resolvePerchLayout,
   ensureCatState,
   ensureSiteCatsForToday,
   ensureCourtyardCats,
+  isCatMet,
+  getCatAffinity,
   petCatInState,
   canFeedCatToday,
   feedCatInState,
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=167';
+} from './core/catSystem.js?v=168';
 import {
   createDefaultStats,
   nextUid,
@@ -75,8 +81,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=167';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=167';
+} from './core/gameEngine.js?v=168';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=168';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -451,8 +457,7 @@ const ui = {
   compInspectItemId: null, // itemId currently inspected inside Compendium album
   compInspectLockedId: null, // locked itemId currently inspected for source clue & tracking
   catDiaryInspectId: null, // catId currently inspected inside 猫友手账 tab
-  catDiaryPoseIdx: 0, // cycles 0..3 when tapping cat portrait in 猫友详情
-  activeCatId: null, // catId currently showing [摸摸头 免费] / [喂小鱼干 ¥1] popover
+  activeCatId: null, // catId currently showing B1 warm-cream micro-bubble
   catPoseOverrides: {}, // catId -> { pose: 'belly'|'walk', anim: 'pet'|'feed', timerId }
   catReactions: {}, // catId -> { text, timerId }
   settingsConfirmReset: false,
@@ -1699,7 +1704,6 @@ function openHandbookModal(defaultTab = 'compendium') {
   ui.compInspectItemId = null;
   ui.compInspectLockedId = null;
   ui.catDiaryInspectId = null;
-  ui.catDiaryPoseIdx = 0;
   clearAllCatTransientUi();
   ui.settingsConfirmReset = false;
   scrollMemory.modal['handbook:compendium'] = 0;
@@ -1740,7 +1744,6 @@ function performResetGameState(toastText = '已重置进度，回到第 1 天') 
   ui.compInspectItemId = null;
   ui.compInspectLockedId = null;
   ui.catDiaryInspectId = null;
-  ui.catDiaryPoseIdx = 0;
   clearAllCatTransientUi();
   ui.settingsConfirmReset = false;
   ui.wealthLadderExpanded = false;
@@ -5771,25 +5774,23 @@ function renderModalOverlay() {
     const fedAtHome = gift.fromSiteId === 'home';
     const fromLoc = !fedAtHome ? LOCATIONS.find((l) => l.id === (gift.fromSiteId || catDef.siteId)) || LOCATIONS[0] : null;
     const isKeepsake = gift.kind === 'keepsake';
+    const warmGift = isKeepsake
+      ? WARM_GIFT_BY_ID[gift.warmGiftId] || WARM_GIFT_BY_ID[gift.keepsakeId] || CAT_WARM_GIFTS[0]
+      : null;
     const itemDef = !isKeepsake ? ITEMS[gift.itemId] : null;
-    const todNow = state.phase === 'evening' ? '傍晚' : '清晨';
-    const storyPreview = isKeepsake
-      ? (catDef.keepsake?.story || '')
-          .replace('{day}', String(state.day || 1))
-          .replace('{tod}', todNow)
-      : '';
+    const storyPreview = isKeepsake ? (warmGift?.story || '').replace('{cat}', catDef.name) : '';
     const whFullNow = state.warehouse.length >= getWarehouseCapacity(state);
 
     const giftBlockHtml = isKeepsake
       ? `
         <div class="cat-gift-showcase is-keepsake">
           <div class="cat-gift-icon-glow">
-            <img draggable="false" src="${catDef.keepsake.icon}" alt="${catDef.keepsake.name}" />
+            <img draggable="false" src="${warmGift.icon}" alt="${warmGift.name}" />
           </div>
           <div class="cat-gift-info">
-            <div class="cat-gift-badge is-keepsake">非卖纪念心意 · 永久珍藏</div>
-            <div class="cat-gift-name">${catDef.keepsake.name}</div>
-            <div class="cat-gift-sub">不占仓库格子，自动写入「猫友手账」日记</div>
+            <div class="cat-gift-badge is-keepsake">暖心小物 · 记入手账</div>
+            <div class="cat-gift-name">${warmGift.name}</div>
+            <div class="cat-gift-sub">不占仓库格子，记入「${catDef.name}」的相伴记事</div>
           </div>
         </div>
         <div class="cat-gift-diary-quote">“${storyPreview}”</div>
@@ -5797,7 +5798,7 @@ function renderModalOverlay() {
       : `
         <div class="cat-gift-showcase">
           <div class="cat-gift-icon-glow">
-            <img draggable="false" src="${itemDef?.sprite3d || ''}" alt="${itemDef?.name || '神秘回礼'}" />
+            <img draggable="false" src="${itemDef?.sprite3d || ''}" alt="${itemDef?.name || '小礼'}" />
           </div>
           <div class="cat-gift-info">
             <div class="cat-gift-badge">${gift.kind === 'scratch' ? '猫咪叼来的幸运刮刮卡' : '猫咪叼来的神秘小盲盒'}</div>
@@ -5812,7 +5813,7 @@ function renderModalOverlay() {
         <div class="sb-head tone-mint">
           <div class="sb-head-left">
             <span class="sb-emblem">${CAT_PAW_SVG}</span>
-            <span class="sb-title">猫咪的报恩 ·「${catDef.name}」来访</span>
+            <span class="sb-title">「${catDef.name}」来访送礼</span>
           </div>
           <button class="modal-close-btn" id="btn-close-cat-gift" title="稍后再收">${SB_ICONS.closeX}</button>
         </div>
@@ -5822,14 +5823,14 @@ function renderModalOverlay() {
               <img draggable="false" src="${catDef.sprites.sit}" alt="${catDef.name}" />
             </div>
             <div class="cat-gift-intro">
-              <div class="cat-gift-intro-title">${fedAtHome ? '它记得你在【自家小院】喂的小鱼干！' : `它记得你在【${fromLoc.name}】喂的小鱼干！`}</div>
-              <div class="cat-gift-intro-desc">${fedAtHome ? '今天专门叼着这份心意回到小院，郑重放在了你脚边~' : '一路寻着熟悉的味道来到小院，郑重把嘴里叼着的小礼物放在了你脚边~'}</div>
+              <div class="cat-gift-intro-title">${fedAtHome ? '它记得你在小院喂的小鱼干！' : `它记得你在${fromLoc.name}喂的小鱼干！`}</div>
+              <div class="cat-gift-intro-desc">今天悄悄跑到小院门口，把嘴里叼着的小礼物放在了你脚边~</div>
             </div>
           </div>
           ${giftBlockHtml}
           <div class="sb-btn-row" style="margin-top:12px;">
             <button class="sb-btn primary-mint" id="btn-claim-cat-gift">
-              ${isKeepsake ? '珍藏进猫友手账' : '开心收下回礼'}
+              ${isKeepsake ? '收进相伴记事' : '开心收下回礼'}
             </button>
           </div>
         </div>
@@ -5845,16 +5846,22 @@ function renderModalOverlay() {
       if (e.target === backdrop) closeGiftModal();
     };
     document.getElementById('btn-claim-cat-gift').onclick = () => {
+      const visitorPerch = HOME_PERCHES.find((p) => p.id === visitor.perchId);
       const res = claimCourtyardCatGift(state, catId, pushUnitToHomeStorage);
       ui.modal = null;
       if (res.ok) {
         saveState();
         playSfx('cat_gift');
-        triggerCatPoseOverride(catId, 'belly', 'pet', 3600);
-        if (res.kind === 'keepsake') {
-          showToast(`已将「${res.keepsake?.name}」珍藏进猫友手账！`);
+        // Strictly obey ground-only belly rule! Wall cats nuzzle gently instead of flipping!
+        if (visitorPerch?.layer === 'wall') {
+          triggerCatPoseOverride(catId, 'sit', 'nuzzle', 2400);
         } else {
-          showToast(`收下了「${catDef.name}」叼来的 ${res.itemDef?.name || '小礼物'}！`);
+          triggerCatPoseOverride(catId, 'belly', 'belly', 3200);
+        }
+        if (res.kind === 'keepsake') {
+          showToast(`已将「${res.keepsake?.name}」记入${catDef.name}的相伴记事！`);
+        } else {
+          showToast(`收下了${catDef.name}叼来的 ${res.itemDef?.name || '小礼物'}！`);
         }
       }
       render();
@@ -7928,11 +7935,17 @@ if (typeof window !== 'undefined') {
 }
 
 // ============================================================================
-// Neighborhood Cats UI: 4-Pose Interactive State Machine, Popover, Hearts & 猫友手账
+// Neighborhood Cats UI (v1.6.8):
+// - B1 Warm-Cream Minimalist 2D Doodle Micro-Bubble (Line Hand + Blue Doodle Fish / Grey Bone)
+// - Zero UI when idle; Unmet stranger shows icons ONLY; Met shows short Name + Color-Coded X/10
+// - Terrain-Safe Natural Reactions (NO floating belly flip on walls!)
+// - Flat Zero-Nested-Box 猫友 List & 《深宫曲》-Style Chronological 相伴记事 Detail Overlay
 // ============================================================================
 const CAT_PAW_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="7.4" cy="8.8" r="2.2"/><circle cx="12" cy="6.6" r="2.3"/><circle cx="16.6" cy="8.8" r="2.2"/><circle cx="19.1" cy="13.2" r="1.9"/><circle cx="4.9" cy="13.2" r="1.9"/><path d="M12 11.4c-3.1 0-5.4 2.4-5.4 5.1 0 1.8 1.4 3.1 3.1 3.1 1 0 1.7-.4 2.3-.4s1.3.4 2.3.4c1.7 0 3.1-1.3 3.1-3.1 0-2.7-2.3-5.1-5.4-5.1z"/></svg>`;
 const CAT_HEART_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.6c-.4 0-.8-.1-1.1-.4C6.1 16 3 13 3 9.2 3 6.2 5.3 4 8.2 4c1.6 0 3 .8 3.8 2 .8-1.2 2.2-2 3.8-2 2.9 0 5.2 2.2 5.2 5.2 0 3.8-3.1 6.8-7.9 11-.3.3-.7.4-1.1.4z"/></svg>`;
-const CAT_FISH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 12c2.2-3.5 6.8-5 11.5-3.8-1.4 1.3-1.4 6.3 0 7.6-4.7 1.2-9.3-.3-11.5-3.8z" fill="currentColor" fill-opacity="0.22"/><path d="M6.5 12L2.5 8.5v7L6.5 12z" fill="currentColor" fill-opacity="0.35"/><circle cx="14.2" cy="11.2" r="1" fill="currentColor" stroke="none"/></svg>`;
+const CAT_DOODLE_HAND_SVG = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M20 7.6c0-1.4 1.1-2.5 2.5-2.5.8 0 1.5.4 1.9 1 .4-.6 1.1-1 1.9-1 1.4 0 2.5 1.1 2.5 2.5 0 2-2.1 3.7-4.4 5.4-2.3-1.7-4.4-3.4-4.4-5.4z" fill="#ff9eb0" stroke="#e45c76" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.2 20.4c1.9-3.1 5.2-4.6 9.5-4.6h4.9c1.5 0 2.6 1 2.6 2.3 0 1.2-1 2.2-2.4 2.2h-4.6" stroke="#de6f54" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.2 20.4c1 2.7 3.6 4.4 7 4.4h4.3c1.6 0 2.9-1 2.9-2.3 0-1.1-.8-2-2.1-2.2" fill="#ffebe2" stroke="#de6f54" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CAT_DOODLE_FISH_SVG = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M10.5 16c2.7-5.1 9.3-6.6 14.6-3.2 1.2.8 2 1.9 2.3 3.2-.3 1.3-1.1 2.4-2.3 3.2-5.3 3.4-11.9 1.9-14.6-3.2z" fill="#d9f0ff" stroke="#3693d1" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 16l-5-4.3c-.4 2.8-.4 5.8 0 8.6l5-4.3z" fill="#b7e2ff" stroke="#3693d1" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.3" cy="15.1" r="1.55" fill="#2775ac"/><path d="M16.2 13.7c-.8 1.4-.8 3.2 0 4.6" stroke="#6bb7e8" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+const CAT_DOODLE_BONE_SVG = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8.5 16h13.5" stroke="#999288" stroke-width="2.2" stroke-linecap="round"/><path d="M8.5 16l-3.8-3.5M8.5 16l-3.8 3.5" stroke="#999288" stroke-width="2.2" stroke-linecap="round"/><path d="M13 12.2v7.6M16.8 11.5v9M20.4 12.8v6.4" stroke="#999288" stroke-width="2" stroke-linecap="round"/><path d="M22 16l4.4-3.6c1.1 2.2 1.1 5 0 7.2L22 16z" fill="#e5e0d8" stroke="#999288" stroke-width="2.1" stroke-linejoin="round"/></svg>`;
 
 function dismissActiveCatPopover() {
   if (!ui.activeCatId) return;
@@ -7953,7 +7966,7 @@ function clearAllCatTransientUi() {
   ui.catReactions = {};
 }
 
-function triggerCatPoseOverride(catId, pose, animKind, durationMs = 3400) {
+function triggerCatPoseOverride(catId, pose, animKind, durationMs = 2800) {
   const prev = ui.catPoseOverrides[catId];
   if (prev?.timerId) clearTimeout(prev.timerId);
   const entry = { pose, anim: animKind, timerId: null };
@@ -7961,7 +7974,6 @@ function triggerCatPoseOverride(catId, pose, animKind, durationMs = 3400) {
   entry.timerId = setTimeout(() => {
     if (ui.catPoseOverrides[catId] === entry) {
       delete ui.catPoseOverrides[catId];
-      // Gracefully restore idle pose in DOM if cat is still mounted (zero full-page flicker!)
       const wrap = appRoot?.querySelector(`.scene-cat-wrap[data-cat-id="${catId}"]`);
       const catDef = CAT_BY_ID[catId];
       if (wrap && catDef) {
@@ -7975,14 +7987,14 @@ function triggerCatPoseOverride(catId, pose, animKind, durationMs = 3400) {
           img.classList.toggle('is-flipped', idleFlip);
         }
         wrap.dataset.curHeight = String(idleH);
-        wrap.classList.remove('anim-cat-pet', 'anim-cat-feed', 'pose-belly', 'pose-walk', 'pose-sit', 'pose-idle2');
+        wrap.classList.remove('anim-cat-nuzzle', 'anim-cat-belly-soft', 'anim-cat-feed', 'pose-belly', 'pose-walk', 'pose-sit', 'pose-idle2');
         wrap.classList.add(`pose-${idlePose}`);
       }
     }
   }, durationMs);
 }
 
-function showCatReactionBubble(wrapEl, catId, text, durationMs = 2800, badgeText = '') {
+function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, badgeText = '') {
   const prev = ui.catReactions[catId];
   if (prev?.timerId) clearTimeout(prev.timerId);
   const layer = wrapEl?.closest('.screen-layer');
@@ -7991,15 +8003,14 @@ function showCatReactionBubble(wrapEl, catId, text, durationMs = 2800, badgeText
 
   const cx = Number(wrapEl.dataset.cx || 207);
   const bottomY = Number(wrapEl.dataset.bottomY || 240);
-  const topY = bottomY - Number(wrapEl.dataset.curHeight || 56);
+  const topY = bottomY - Number(wrapEl.dataset.curHeight || 54);
   const b = document.createElement('div');
   b.className = 'cat-reaction-bubble';
   b.dataset.catId = catId;
   b.innerHTML = `${badgeText ? `<div class="cat-react-badge">${badgeText}</div>` : ''}<div>${text}</div>`;
-  const clampedX = Math.max(114, Math.min(300, cx));
+  const clampedX = Math.max(116, Math.min(298, cx));
   const m = getStageMetrics();
   const hasEvStrip = stageWrapper?.classList?.contains('has-event-strip');
-  // Place BELOW cat if perched high on upper wall so it NEVER collides with top HUD / event strip!
   const placeBelow = topY < m.skyPad + (hasEvStrip ? 156 : 132);
   b.style.left = `${Math.round(clampedX)}px`;
   b.style.top = placeBelow ? `${Math.round(bottomY + 8)}px` : `${Math.round(topY - 10)}px`;
@@ -8015,28 +8026,38 @@ function showCatReactionBubble(wrapEl, catId, text, durationMs = 2800, badgeText
   }, durationMs);
 }
 
-function spawnCatFloatParticles(wrapEl, kind = 'pet') {
+function spawnCatFloatParticles(wrapEl, kind = 'pet', affGainTone = '') {
   const layer = wrapEl?.closest('.screen-layer');
   if (!layer || !wrapEl) return;
   const cx = Number(wrapEl.dataset.cx || 207);
-  const baseY = Number(wrapEl.dataset.bottomY || 240) - Number(wrapEl.dataset.curHeight || 54) * 0.72;
-  const count = kind === 'feed' ? 4 : 3;
+  const baseY = Number(wrapEl.dataset.bottomY || 240) - Number(wrapEl.dataset.curHeight || 52) * 0.78;
+  const count = kind === 'feed' ? 3 : 2;
   for (let i = 0; i < count; i++) {
     const p = document.createElement('div');
     p.className = `cat-float-particle ${kind === 'feed' && i === 0 ? 'is-gold' : 'is-pink'}`;
-    p.innerHTML = kind === 'feed' && i === 1 ? CAT_FISH_SVG : CAT_HEART_SVG;
-    const dx = (i - (count - 1) / 2) * 18 + (Math.random() * 8 - 4);
-    const dy = (Math.random() * 10 - 5);
+    p.innerHTML = CAT_HEART_SVG;
+    const dx = (i - (count - 1) / 2) * 18 + (Math.random() * 6 - 3);
+    const dy = Math.random() * 8 - 4;
     p.style.left = `${Math.round(cx + dx)}px`;
     p.style.top = `${Math.round(baseY + dy)}px`;
-    p.style.animationDelay = `${i * 95}ms`;
+    p.style.animationDelay = `${i * 90}ms`;
     layer.appendChild(p);
-    setTimeout(() => p.remove(), 1250 + i * 95);
+    setTimeout(() => p.remove(), 1200 + i * 90);
+  }
+  if (kind === 'feed' && affGainTone) {
+    const plusEl = document.createElement('div');
+    plusEl.className = `cat-float-plus cat-aff-${affGainTone}`;
+    plusEl.innerHTML = `${CAT_HEART_SVG}<span>+1</span>`;
+    plusEl.style.left = `${Math.round(cx)}px`;
+    plusEl.style.top = `${Math.round(baseY - 12)}px`;
+    layer.appendChild(plusEl);
+    setTimeout(() => plusEl.remove(), 1280);
   }
 }
 
 function applyInPlaceCatPose(wrapEl, catDef, poseKey, animClass, perch, sceneKind, layout) {
-  const box = resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout);
+  const jitter = Number(wrapEl.dataset.jitter || 0);
+  const box = resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout, jitter);
   const nextH = box ? box.heightPx : Number(wrapEl.dataset.idleHeight || 52);
   const cx = Number(wrapEl.dataset.cx || 207);
   const shouldFlip = poseKey === 'walk' ? cx > 220 : wrapEl.dataset.idleFlip === '1';
@@ -8047,90 +8068,99 @@ function applyInPlaceCatPose(wrapEl, catDef, poseKey, animClass, perch, sceneKin
     img.classList.toggle('is-flipped', shouldFlip);
   }
   wrapEl.dataset.curHeight = String(nextH);
-  wrapEl.classList.remove('anim-cat-pet', 'anim-cat-feed', 'pose-sit', 'pose-idle2', 'pose-walk', 'pose-belly');
+  wrapEl.classList.remove('anim-cat-nuzzle', 'anim-cat-belly-soft', 'anim-cat-feed', 'pose-sit', 'pose-idle2', 'pose-walk', 'pose-belly');
   void wrapEl.offsetWidth;
   wrapEl.classList.add(`pose-${poseKey}`, animClass);
 }
 
+/**
+ * B1 Minimalist Warm-Cream Storybook Micro-Bubble:
+ * - Unmet stranger: ONLY tiny [Doodle Hand] [Doodle Blue Fish ¥1] (NO name, NO affinity!)
+ * - Met cat: single compact row `Name ♥ X/10 | [Doodle Hand] [Doodle Blue Fish ¥1]` (color-coded green->yellow->orange->red)
+ */
 function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
   layer.querySelectorAll('.cat-action-popover').forEach((el) => el.remove());
   layer.querySelectorAll('.scene-cat-wrap.is-selected').forEach((el) => el.classList.remove('is-selected'));
+  // Dismiss any lingering reaction toast on this cat so the B1 micro-bubble stays crisp & uncrowded!
+  layer.querySelectorAll(`.cat-reaction-bubble[data-cat-id="${catDef.id}"]`).forEach((el) => el.remove());
+  if (ui.catReactions[catDef.id]?.timerId) {
+    clearTimeout(ui.catReactions[catDef.id].timerId);
+    delete ui.catReactions[catDef.id];
+  }
 
   ui.activeCatId = catDef.id;
   wrapEl.classList.add('is-selected');
 
+  const met = isCatMet(state, catDef.id);
+  const aff = getCatAffinity(state, catDef.id);
+  const tone = getCatAffinityTone(aff);
   const canFeed = canFeedCatToday(state, catDef.id);
   const curMoney = roundToTenth(state.money || 0);
   const canAfford = curMoney >= CAT_FEED_COST;
-  const statusHint =
-    sceneKind === 'home'
-      ? perch.layer === 'wall'
-        ? state.phase === 'evening'
-          ? '院墙吹晚风'
-          : '院墙晒太阳'
-        : state.phase === 'evening'
-          ? '小院歇脚中'
-          : '小院串门中'
-      : perch.kind === 'midlane'
-        ? '路边溜达中'
-        : perch.layer === 'wall'
-          ? '高处晒太阳'
-          : '旁边看热闹';
 
   const pop = document.createElement('div');
-  pop.className = 'cat-action-popover';
+  pop.className = `cat-action-popover ${met ? 'is-met-pill' : 'is-stranger-pill'}`;
   pop.dataset.catId = catDef.id;
   pop.innerHTML = `
-    <div class="cat-pop-head">
-      <span class="cat-pop-name">${catDef.name}</span>
-      <span class="cat-pop-mood">· ${statusHint}</span>
-      <span class="cat-pop-heart">${CAT_HEART_SVG}</span>
-    </div>
-    <div class="cat-pop-actions">
-      <button type="button" class="cat-pop-btn is-pet" id="btn-cat-pet">
-        <span>摸摸头</span><small>免费</small>
-      </button>
-      <button type="button" class="cat-pop-btn is-feed ${!canFeed ? 'is-done' : !canAfford ? 'is-poor' : ''}" id="btn-cat-feed">
-        <span>${canFeed ? '喂小鱼干' : '今日已喂饱'}</span>${canFeed ? `<small>¥${CAT_FEED_COST}</small>` : ''}
-      </button>
-    </div>
+    ${
+      met
+        ? `<span class="cat-b1-meta"><span class="cat-b1-name">${catDef.name}</span><span class="cat-b1-score cat-aff-${tone}">${CAT_HEART_SVG}${aff}/${CAT_MAX_AFFINITY}</span></span><span class="cat-b1-sep"></span>`
+        : ''
+    }
+    <button type="button" class="cat-b1-act is-pet" id="btn-cat-pet" aria-label="摸摸头" title="摸摸头">
+      ${CAT_DOODLE_HAND_SVG}
+    </button>
+    <button type="button" class="cat-b1-act ${!canFeed ? 'is-done' : !canAfford ? 'is-fish is-poor' : 'is-fish'}" id="btn-cat-feed" aria-label="${canFeed ? '喂小鱼干' : '今日已喂饱'}" title="${canFeed ? `喂小鱼干 ¥${CAT_FEED_COST}` : '今日已喂饱'}">
+      ${canFeed ? `${CAT_DOODLE_FISH_SVG}<span class="cat-b1-yen">¥${CAT_FEED_COST}</span>` : `${CAT_DOODLE_BONE_SVG}<span class="cat-b1-done-tick">✓</span>`}
+    </button>
   `;
 
+  layer.appendChild(pop);
+  // Use untransformed layout offsetWidth/offsetHeight (immune to entrance scale() animation & viewport zoom!)
+  const popW = Math.ceil(pop.offsetWidth || (met ? 132 : 76));
+  const popH = Math.ceil(pop.offsetHeight || 28);
   const cx = Number(wrapEl.dataset.cx || 207);
   const bottomY = Number(wrapEl.dataset.bottomY || 240);
-  const curH = Number(wrapEl.dataset.curHeight || 56);
+  const curH = Number(wrapEl.dataset.curHeight || 54);
   const m = getStageMetrics();
-  const popW = 204;
-  const leftPx = Math.max(12, Math.min(414 - popW - 12, Math.round(cx - popW / 2)));
-  const minTop = m.skyPad + (layout?.hasEventStrip ? 76 : 48);
-  const placeBelow = bottomY - curH - 76 < minTop;
+  const leftPx = Math.max(10, Math.min(414 - popW - 10, Math.round(cx - popW / 2)));
+  const minTop = m.skyPad + (layout?.hasEventStrip ? 76 : 46);
+  const placeBelow = bottomY - curH - popH - 10 < minTop;
   pop.style.left = `${leftPx}px`;
   if (placeBelow) {
     pop.style.top = `${Math.round(bottomY + 8)}px`;
     pop.classList.add('is-below');
   } else {
-    pop.style.top = `${Math.round(bottomY - curH - 74)}px`;
+    pop.style.top = `${Math.round(bottomY - curH - popH - 9)}px`;
   }
-  const arrowOffset = Math.max(18, Math.min(popW - 18, Math.round(cx - leftPx)));
+  const arrowOffset = Math.max(14, Math.min(popW - 14, Math.round(cx - leftPx)));
   pop.style.setProperty('--pop-arrow-x', `${arrowOffset}px`);
-  layer.appendChild(pop);
 
   pop.querySelector('#btn-cat-pet').onclick = (ev) => {
     ev.stopPropagation();
-    const res = petCatInState(state, catDef.id);
+    const placeId = sceneKind === 'home' ? 'home' : layout?.siteId || catDef.siteId;
+    const res = petCatInState(state, catDef.id, placeId);
     dismissActiveCatPopover();
     if (!res.ok) return;
     saveState();
     playSfx('cat_purr');
-    triggerCatPoseOverride(catDef.id, 'belly', 'pet', 3400);
-    applyInPlaceCatPose(wrapEl, catDef, 'belly', 'anim-cat-pet', perch, sceneKind, layout);
+
+    // Terrain-safe natural reaction: NEVER flip belly-up on high walls/pillars/ledges!
+    // Belly-up ONLY on clean wide ground once familiar (>=3); otherwise warm grounded nuzzle!
+    const isHighLedge = perch.layer === 'wall';
+    const allowBelly = !isHighLedge && res.isFamiliar;
+    const nextPose = allowBelly ? 'belly' : wrapEl.dataset.idlePose || 'sit';
+    const animKind = allowBelly ? 'belly' : 'nuzzle';
+    const animCls = allowBelly ? 'anim-cat-belly-soft' : 'anim-cat-nuzzle';
+    triggerCatPoseOverride(catDef.id, nextPose, animKind, allowBelly ? 3000 : 1800);
+    applyInPlaceCatPose(wrapEl, catDef, nextPose, animCls, perch, sceneKind, layout);
     spawnCatFloatParticles(wrapEl, 'pet');
     showCatReactionBubble(
       wrapEl,
       catDef.id,
       res.line,
-      2800,
-      res.isNewMet ? `新猫友「${catDef.name}」· 已记入手账` : ''
+      2600,
+      res.isNewMet ? `结识了「${catDef.name}」` : ''
     );
   };
 
@@ -8140,25 +8170,26 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
     dismissActiveCatPopover();
     if (!res.ok) {
       playSfx('click');
-      showCatReactionBubble(wrapEl, catDef.id, res.line, 2400);
+      showCatReactionBubble(wrapEl, catDef.id, res.line, 2200);
       return;
     }
     saveState();
     playSfx('cat_meow_happy');
-    // Update visible HUD money badge smoothly if present on screen
     const moneyPill = document.getElementById('hud-money-pill');
     if (moneyPill) {
       moneyPill.innerHTML = renderHudMoneyHtml(state.money);
     }
-    triggerCatPoseOverride(catDef.id, 'walk', 'feed', 3400);
-    applyInPlaceCatPose(wrapEl, catDef, 'walk', 'anim-cat-feed', perch, sceneKind, layout);
-    spawnCatFloatParticles(wrapEl, 'feed');
+    // Crisp grateful reaction (joyful light hop + hearts + +1♥, stays grounded without awkward fake eating frames!)
+    const reactPose = perch.layer === 'wall' ? 'sit' : wrapEl.dataset.idlePose === 'idle2' ? 'sit' : wrapEl.dataset.idlePose || 'sit';
+    triggerCatPoseOverride(catDef.id, reactPose, 'feed', 2000);
+    applyInPlaceCatPose(wrapEl, catDef, reactPose, 'anim-cat-feed', perch, sceneKind, layout);
+    spawnCatFloatParticles(wrapEl, 'feed', res.gainedAffinity ? getCatAffinityTone(res.affinity) : '');
     showCatReactionBubble(
       wrapEl,
       catDef.id,
       res.line,
-      3000,
-      res.isNewMet ? `新猫友「${catDef.name}」· 已记入手账` : ''
+      2800,
+      res.isNewMet ? `结识了「${catDef.name}」` : ''
     );
   };
 }
@@ -8180,12 +8211,11 @@ function mountSceneCats(layer, sceneKind, layout) {
   if (!entries || !entries.length) return;
 
   const isEveningTint = sceneKind === 'home' && state.phase === 'evening';
-  // Two-pass perch assignment: reserve all valid primary perches first, then place fallbacks cleanly
-  // with spatial separation (>=54px) so two cats can NEVER stack on top of each other!
+  // Two-pass perch assignment: reserve all valid primary perches first, then clean non-colliding fallbacks (>=72px gap)
   const reservedPerchIds = new Set();
   const placedPoints = [];
   const isClearOfPlaced = (bx, by) =>
-    placedPoints.every((pt) => Math.hypot(pt.x - bx, pt.y - by) >= 54);
+    placedPoints.every((pt) => Math.hypot(pt.x - bx, pt.y - by) >= 72);
 
   const plan = entries.map((ent) => {
     const catDef = CAT_BY_ID[ent.catId];
@@ -8193,22 +8223,21 @@ function mountSceneCats(layer, sceneKind, layout) {
     const idlePose = ent.initPose || 'sit';
     const ov = ui.catPoseOverrides[catDef.id];
     const activePose = ent.gift ? 'sit' : ov?.pose || idlePose;
+    const jitter = Number(ent.jitter || 0);
     const origPerch = perchPool.find((p) => p.id === ent.perchId) || null;
     if (origPerch && !reservedPerchIds.has(origPerch.id)) {
-      const box = resolvePerchLayout(sceneKind, origPerch, catDef, activePose, layout);
+      const box = resolvePerchLayout(sceneKind, origPerch, catDef, activePose, layout, jitter);
       if (box && isClearOfPlaced(box.x, box.bottomY)) {
         reservedPerchIds.add(origPerch.id);
         placedPoints.push({ x: box.x, y: box.bottomY });
-        return { ent, catDef, idlePose, ov, activePose, perch: origPerch, box };
+        return { ent, catDef, idlePose, ov, activePose, jitter, perch: origPerch, box };
       }
     }
-    return { ent, catDef, idlePose, ov, activePose, perch: null, box: null };
+    return { ent, catDef, idlePose, ov, activePose, jitter: 0, perch: null, box: null };
   });
 
-  // Pass 2: assign clean non-colliding fallback perches for any obstructed entry
   for (const item of plan) {
     if (!item || item.box) continue;
-    // When placing a gift-bearing cat at Home, prefer courtyard flagstones before wall coping
     const orderedCandidates =
       sceneKind === 'home' && item.ent.gift
         ? [
@@ -8218,7 +8247,7 @@ function mountSceneCats(layer, sceneKind, layout) {
         : perchPool;
     for (const cand of orderedCandidates) {
       if (reservedPerchIds.has(cand.id)) continue;
-      const cBox = resolvePerchLayout(sceneKind, cand, item.catDef, item.activePose, layout);
+      const cBox = resolvePerchLayout(sceneKind, cand, item.catDef, item.activePose, layout, 0);
       if (cBox && isClearOfPlaced(cBox.x, cBox.bottomY)) {
         reservedPerchIds.add(cand.id);
         placedPoints.push({ x: cBox.x, y: cBox.bottomY });
@@ -8231,35 +8260,43 @@ function mountSceneCats(layer, sceneKind, layout) {
 
   for (const item of plan) {
     if (!item || !item.box || !item.perch) continue;
-    const { ent, catDef, idlePose, ov, activePose, perch, box } = item;
+    const { ent, catDef, idlePose, ov, activePose, jitter, perch, box } = item;
 
-    const idleBox = resolvePerchLayout(sceneKind, perch, catDef, idlePose, layout) || box;
-    // Flip walking/facing cats subtly inward toward center of screen so they never stare off-edge!
+    const idleBox = resolvePerchLayout(sceneKind, perch, catDef, idlePose, layout, jitter) || box;
     const idleFlip = idlePose === 'walk' ? box.x > 220 : !!ent.flip;
     const shouldFlip = activePose === 'walk' ? box.x > 220 : idleFlip;
+    const animCls =
+      ov?.anim === 'belly'
+        ? 'anim-cat-belly-soft'
+        : ov?.anim === 'nuzzle'
+          ? 'anim-cat-nuzzle'
+          : ov?.anim === 'feed'
+            ? 'anim-cat-feed'
+            : '';
 
     const wrap = document.createElement('div');
     wrap.className = `scene-cat-wrap pose-${activePose} ${box.narrow ? 'is-narrow-perch' : ''} ${
       isEveningTint ? 'is-evening-tint' : ''
-    } ${ent.gift ? 'has-cat-gift' : ''} ${ov?.anim === 'pet' ? 'anim-cat-pet' : ov?.anim === 'feed' ? 'anim-cat-feed' : ''}`;
+    } ${ent.gift ? 'has-cat-gift' : ''} ${animCls}`;
     wrap.dataset.catId = catDef.id;
     wrap.dataset.perchId = perch.id;
     wrap.dataset.idlePose = idlePose;
     wrap.dataset.idleFlip = idleFlip ? '1' : '0';
+    wrap.dataset.jitter = String(jitter);
     wrap.dataset.idleHeight = String(idleBox.heightPx);
     wrap.dataset.curHeight = String(box.heightPx);
     wrap.dataset.cx = String(box.x);
     wrap.dataset.bottomY = String(box.bottomY);
     wrap.style.left = `${box.x}px`;
     wrap.style.top = `${box.bottomY}px`;
-    wrap.title = ent.gift ? `${catDef.name}叼来了回礼，点击收下` : `${catDef.name}（点击互动）`;
+    wrap.title = ent.gift ? `${catDef.name}叼来了回礼，点击收下` : '街区小猫（点击互动）';
 
     let giftHtml = '';
     if (ent.gift) {
       const gIcon =
-        ent.gift.kind === 'keepsake'
-          ? catDef.keepsake?.icon || ''
-          : ITEMS[ent.gift.itemId]?.sprite3d || '';
+        (ent.gift.kind === 'keepsake'
+          ? (WARM_GIFT_BY_ID[ent.gift.warmGiftId] || WARM_GIFT_BY_ID[ent.gift.keepsakeId] || CAT_WARM_GIFTS[0])?.icon
+          : ITEMS[ent.gift.itemId]?.sprite3d) || CAT_WARM_GIFTS[0]?.icon || '';
       const parcelSide = box.x > 210 ? 'is-left' : 'is-right';
       const calloutAlign =
         box.x > 318
@@ -8337,33 +8374,21 @@ if (typeof document !== 'undefined') {
   );
 }
 
+/**
+ * Flat, Zero-Nested-Box 「猫友」 Handbook List & 《深宫曲》-Style Chronological 「相伴记事」 Detail Card
+ */
 function renderCatFriendsHandbookTab(body, card) {
   const cs = ensureCatState(state);
   const sum = getCatDiarySummary(state);
   const playerLv = state.level || 1;
-  const metPct = Math.min(100, (sum.metCount / sum.totalCats) * 100);
 
-  const hero = document.createElement('div');
-  hero.className = 'comp-hero-plaque cat-diary-hero';
-  hero.innerHTML = `
-    <div class="comp-hero-top">
-      <div class="comp-hero-medallion is-cat-medallion">${CAT_PAW_SVG}</div>
-      <div class="comp-hero-info">
-        <div class="comp-hero-title-row">
-          <span class="comp-hero-title">街区猫友手账</span>
-          <span class="comp-hero-count">已结识 ${sum.metCount} / ${sum.totalCats}</span>
-        </div>
-        <div class="comp-hero-bar-track">
-          <div class="comp-hero-bar-fill is-cat-bar" style="width:${metPct.toFixed(1)}%;"></div>
-        </div>
-      </div>
-    </div>
-    <div class="comp-hero-stats cat-diary-hero-stats">
-      <span class="comp-hero-stat">${CAT_HEART_SVG}<span>珍藏心意 <strong>${sum.keepsakeCount}/${sum.totalCats}</strong></span></span>
-      <span class="comp-hero-stat"><span>摸头免费 · 小鱼干 ¥${CAT_FEED_COST}</span></span>
-    </div>
+  const topLine = document.createElement('div');
+  topLine.className = 'cat-flat-head-line';
+  topLine.innerHTML = `
+    <span class="cat-flat-head-title">街区猫友</span>
+    <span class="cat-flat-head-cnt">已结识 ${sum.metCount} / ${sum.totalCats}</span>
   `;
-  body.appendChild(hero);
+  body.appendChild(topLine);
 
   for (const loc of LOCATIONS) {
     if (!loc.playable) continue;
@@ -8371,99 +8396,92 @@ function renderCatFriendsHandbookTab(body, card) {
     if (!siteCats.length) continue;
     const siteUnlocked = (loc.reqLevel || 1) <= playerLv;
 
-    const chap = document.createElement('div');
-    chap.className = `cat-diary-chapter ${siteUnlocked ? '' : 'is-locked-site'}`;
-    chap.innerHTML = `
-      <div class="cat-diary-chap-head">
-        <span class="cat-diary-lv">Lv.${loc.reqLevel}</span>
-        <span class="cat-diary-site-name">${loc.name}</span>
-        <span class="cat-diary-site-sub">${siteUnlocked ? '专属地盘猫' : `Lv.${loc.reqLevel} 解锁后偶遇`}</span>
+    const sec = document.createElement('div');
+    sec.className = `cat-flat-site-sec ${siteUnlocked ? '' : 'is-locked-site'}`;
+    sec.innerHTML = `
+      <div class="cat-flat-site-title">
+        <span class="cat-flat-site-lv">Lv.${loc.reqLevel}</span>
+        <span>${loc.name}</span>
       </div>
-      <div class="cat-diary-pair-grid"></div>
+      <div class="cat-flat-pair"></div>
     `;
-    const grid = chap.querySelector('.cat-diary-pair-grid');
+    const grid = sec.querySelector('.cat-flat-pair');
 
     for (const catDef of siteCats) {
       const rec = cs.met[catDef.id] || null;
       const isMet = !!rec;
-      const hasKeepsake = !!(rec && rec.keepsakeDay > 0);
       const cell = document.createElement('button');
       cell.type = 'button';
-      cell.className = `cat-diary-card ${isMet ? 'is-met' : 'is-unmet'} ${hasKeepsake ? 'has-keepsake' : ''}`;
+      cell.className = `cat-flat-card ${isMet ? 'is-met' : 'is-unmet'}`;
+      cell.dataset.catId = catDef.id;
 
       if (!siteUnlocked && !isMet) {
         cell.disabled = true;
         cell.innerHTML = `
-          <div class="cat-diary-thumb is-mystery">
-            <img draggable="false" src="${catDef.sprites.sit}" alt="未知小猫" />
-          </div>
-          <div class="cat-diary-meta">
-            <div class="cat-diary-cname">???</div>
-            <div class="cat-diary-ctag">Lv.${loc.reqLevel} 地图解锁</div>
+          <img draggable="false" class="cat-flat-img is-sil" src="${catDef.sprites.sit}" alt="未知小猫" />
+          <div class="cat-flat-info">
+            <div class="cat-flat-name is-muted">???</div>
           </div>
         `;
       } else if (!isMet) {
         cell.disabled = true;
         cell.innerHTML = `
-          <div class="cat-diary-thumb is-silhouette">
-            <img draggable="false" src="${catDef.sprites.sit}" alt="${catDef.name}" />
-          </div>
-          <div class="cat-diary-meta">
-            <div class="cat-diary-cname">待结识</div>
-            <div class="cat-diary-ctag">去${loc.name}偶遇</div>
+          <img draggable="false" class="cat-flat-img is-sil" src="${catDef.sprites.sit}" alt="待偶遇" />
+          <div class="cat-flat-info">
+            <div class="cat-flat-name is-muted">待偶遇</div>
           </div>
         `;
       } else {
+        const aff = Math.max(0, Math.min(CAT_MAX_AFFINITY, rec.affinity || 0));
+        const tone = getCatAffinityTone(aff);
+        const pct = Math.round((aff / CAT_MAX_AFFINITY) * 100);
         cell.innerHTML = `
-          <div class="cat-diary-thumb">
-            <img draggable="false" src="${catDef.sprites.sit}" alt="${catDef.name}" />
-            ${
-              hasKeepsake
-                ? `<span class="cat-diary-ks-dot" title="${catDef.keepsake.name}"><img draggable="false" src="${catDef.keepsake.icon}" alt="" /></span>`
-                : ''
-            }
-          </div>
-          <div class="cat-diary-meta">
-            <div class="cat-diary-cname-row">
-              <span class="cat-diary-cname">${catDef.name}</span>
-              <span class="cat-diary-feed-cnt">${CAT_HEART_SVG}${rec.feeds || 0}</span>
+          <img draggable="false" class="cat-flat-img" src="${catDef.sprites.sit}" alt="${catDef.name}" />
+          <div class="cat-flat-info">
+            <div class="cat-flat-top">
+              <span class="cat-flat-name">${catDef.name}</span>
+              <span class="cat-flat-score cat-aff-${tone}">${CAT_HEART_SVG}${aff}/${CAT_MAX_AFFINITY}</span>
             </div>
-            <div class="cat-diary-ctag">${catDef.coatTag}</div>
-            <div class="cat-diary-ks-pill ${hasKeepsake ? 'is-lit' : ''}">
-              ${hasKeepsake ? `珍藏·${catDef.keepsake.name}` : '常喂可获心意'}
-            </div>
+            <div class="cat-flat-track"><i class="cat-aff-bg-${tone}" style="width:${pct}%;"></i></div>
           </div>
         `;
         cell.onclick = () => {
           ui.catDiaryInspectId = catDef.id;
-          ui.catDiaryPoseIdx = 0;
           playSfx('click');
           render();
         };
       }
       grid.appendChild(cell);
     }
-    body.appendChild(chap);
+    body.appendChild(sec);
   }
 
-  // Detail Diary Sub-Overlay when tapping a met cat card!
+  // 《深宫曲》-Style Chronological Memory Card (Single Calm Sitting Photo + Timeline 相伴记事)
   if (ui.catDiaryInspectId && CAT_BY_ID[ui.catDiaryInspectId] && cs.met[ui.catDiaryInspectId]) {
     const catDef = CAT_BY_ID[ui.catDiaryInspectId];
     const rec = cs.met[catDef.id];
     const loc = LOCATIONS.find((l) => l.id === catDef.siteId) || LOCATIONS[0];
-    const poseSeq = [
-      { key: 'sit', label: '端坐发呆' },
-      { key: 'idle2', label: catDef.idle2Kind === 'lick' ? '悠闲舔爪' : '揣手趴卧' },
-      { key: 'walk', label: '开心迈步' },
-      { key: 'belly', label: '翻肚皮撒娇' },
-    ];
-    const curPose = poseSeq[ui.catDiaryPoseIdx % poseSeq.length];
-    const hasKs = rec.keepsakeDay > 0;
-    const diaryText = hasKs
-      ? (catDef.keepsake?.story || '')
-          .replace('{day}', String(rec.keepsakeDay))
-          .replace('{tod}', rec.keepsakeTod || '傍晚')
-      : '';
+    const aff = Math.max(0, Math.min(CAT_MAX_AFFINITY, rec.affinity || 0));
+    const tone = getCatAffinityTone(aff);
+    const pct = Math.round((aff / CAT_MAX_AFFINITY) * 100);
+    const logs = Array.isArray(rec.logs) ? rec.logs : [];
+
+    const logsHtml = logs
+      .map((lg) => {
+        const isGift = lg.kind === 'gift_warm' || lg.kind === 'gift_item';
+        const isMile = lg.kind === 'familiar';
+        const dayStr = `第 ${lg.day} 天${lg.tod ? ` ${lg.tod}` : ''}`;
+        return `
+          <div class="cat-chron-row ${isGift ? 'is-gift' : isMile ? 'is-mile' : ''}">
+            <div class="cat-chron-main">
+              <div class="cat-chron-day">${dayStr}</div>
+              <div class="cat-chron-txt">${lg.text}</div>
+            </div>
+            ${lg.icon ? `<img draggable="false" class="cat-chron-icon" src="${lg.icon}" alt="" />` : ''}
+          </div>
+        `;
+      })
+      .join('');
 
     const detailOv = document.createElement('div');
     detailOv.className = 'comp-detail-overlay';
@@ -8471,45 +8489,28 @@ function renderCatFriendsHandbookTab(body, card) {
       <div class="comp-detail-card cat-detail-card" role="dialog" aria-modal="true">
         <div class="sb-head tone-mint">
           <div class="sb-head-left">
-            <span class="sb-emblem">${CAT_PAW_SVG}</span>
-            <span class="sb-title">${catDef.name} · ${loc.name}</span>
+            <span class="sb-title">猫友记事</span>
           </div>
           <button class="modal-close-btn" id="btn-close-cat-detail" title="关闭">${SB_ICONS.closeX}</button>
         </div>
-        <div class="comp-detail-body">
-          <button type="button" class="cat-detail-stage" id="btn-cycle-cat-pose" title="点我切换小猫姿态">
-            <img draggable="false" src="${catDef.sprites[curPose.key]}" alt="${catDef.name}" />
-            <span class="cat-pose-chip">${curPose.label} · 点我换姿势</span>
-          </button>
-          <div class="cat-detail-stats-row">
-            <span class="cat-stat-pill">${catDef.coatTag}</span>
-            <span class="cat-stat-pill">第 ${rec.metDay} 天结识</span>
-            <span class="cat-stat-pill">摸摸 ${rec.pets || 0} · 投喂 ${rec.feeds || 0}</span>
+        <div class="comp-detail-body cat-chron-body">
+          <div class="cat-chron-hero">
+            <img draggable="false" class="cat-chron-photo" src="${catDef.sprites.sit}" alt="${catDef.name}" />
+            <div class="cat-chron-meta">
+              <div class="cat-chron-name-row">
+                <span class="cat-chron-name">${catDef.name}</span>
+                <span class="cat-flat-score cat-aff-${tone}" style="font-size:13px;">${CAT_HEART_SVG}${aff} / ${CAT_MAX_AFFINITY}</span>
+              </div>
+              <div class="cat-chron-loc">常出没于 · ${loc.name}</div>
+              <div class="cat-flat-track" style="height:6px;"><i class="cat-aff-bg-${tone}" style="width:${pct}%;"></i></div>
+            </div>
           </div>
-          ${
-            hasKs
-              ? `
-                <div class="cat-diary-keepsake-box">
-                  <div class="cat-diary-ks-top">
-                    <div class="cat-diary-ks-img">
-                      <img draggable="false" src="${catDef.keepsake.icon}" alt="${catDef.keepsake.name}" />
-                    </div>
-                    <div class="cat-diary-ks-txt">
-                      <div class="cat-diary-ks-badge">非卖纪念心意 · 永久珍藏</div>
-                      <div class="cat-diary-ks-name">${catDef.keepsake.name}</div>
-                    </div>
-                  </div>
-                  <div class="cat-diary-story-paper">${diaryText}</div>
-                </div>
-              `
-              : `
-                <div class="cat-diary-keepsake-box is-pending">
-                  <div class="cat-diary-pending-title">尚未收到「${catDef.name}」的专属心意</div>
-                  <div class="cat-diary-pending-desc">去【${loc.name}】多喂几顿 ¥${CAT_FEED_COST} 小鱼干，混熟后它会悄悄来小院送你一份独一无二的小宝贝哦~</div>
-                </div>
-              `
-          }
-          <button class="sb-btn secondary-cream" id="btn-ok-cat-detail" style="width:100%;margin-top:8px;">合上手账</button>
+          <div class="cat-chron-sec-title">相伴记事</div>
+          <div class="cat-chron-scroll">
+            <div class="cat-chron-list">
+              ${logsHtml || `<div class="cat-chron-empty">第 ${rec.metDay} 天在${loc.name}初次相识。</div>`}
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -8522,12 +8523,6 @@ function renderCatFriendsHandbookTab(body, card) {
       if (ev.target === detailOv) closeDetail();
     };
     document.getElementById('btn-close-cat-detail').onclick = closeDetail;
-    document.getElementById('btn-ok-cat-detail').onclick = closeDetail;
-    document.getElementById('btn-cycle-cat-pose').onclick = () => {
-      ui.catDiaryPoseIdx = (ui.catDiaryPoseIdx + 1) % poseSeq.length;
-      playSfx(ui.catDiaryPoseIdx === 3 ? 'cat_purr' : 'click');
-      render();
-    };
   }
 }
 
@@ -8539,6 +8534,8 @@ if (typeof window !== 'undefined' && IS_DEV_MODE) {
       state.level = level;
       state.containerTier = containerTier;
       state.money = money;
+      state.firstBuyerVisited = true;
+      state.totalEarnedEver = Math.max(state.totalEarnedEver || 0, 50);
       state.screen = 'junkyard';
       state.phase = 'outing';
       state.currentSiteId = siteId;
@@ -8559,16 +8556,18 @@ if (typeof window !== 'undefined' && IS_DEV_MODE) {
         dynamicGroundTop, groundBot: dynamicGroundTop + GROUND_ROWS * cellPx + 2,
         dynamicBagTop, bagVisTop, containerTier: cont.tier || 1,
       };
-      const valid = perches.filter((p) => resolvePerchLayout('junkyard', p, cats[0], 'sit', layout) !== null);
-      // Prefer showing 1 architectural perch + 1 midlane/ground flank if available!
-      const wallOrGround = valid.filter((p) => p.kind !== 'midlane');
-      const mid = valid.filter((p) => p.kind === 'midlane');
+      const valid = perches.filter((p) => resolvePerchLayout('junkyard', p, cats[0], 'sit', layout, 0) !== null);
+      const wall = valid.filter((p) => p.layer === 'wall');
+      const ground = valid.filter((p) => p.layer !== 'wall');
       const picks = [];
-      if (wallOrGround[0]) picks.push(wallOrGround[0]);
+      if (wall[0]) picks.push(wall[0]);
       if (forceBoth) {
-        if (mid[0]) picks.push(mid[0]);
-        else if (wallOrGround[1]) picks.push(wallOrGround[1]);
+        if (ground[0]) picks.push(ground[0]);
+        else if (wall[1]) picks.push(wall[1]);
+        else if (ground[1]) picks.push(ground[1]);
       }
+      if (!picks.length && ground[0]) picks.push(ground[0]);
+      if (forceBoth && picks.length < 2 && ground[1]) picks.push(ground[1]);
       cs.dailySite[siteId] = {
         day: state.day,
         spawns: picks.map((p, idx) => ({
@@ -8576,6 +8575,7 @@ if (typeof window !== 'undefined' && IS_DEV_MODE) {
           perchId: p.id,
           initPose: idx === 0 ? 'sit' : 'idle2',
           flip: false,
+          jitter: 0,
         })),
       };
       ui.activeCatId = null;
@@ -8587,8 +8587,22 @@ if (typeof window !== 'undefined' && IS_DEV_MODE) {
       state.screen = 'home';
       state.phase = evening ? 'evening' : 'morning';
       state.buyerVisitedToday = buyer;
+      state.firstBuyerVisited = true;
+      state.totalEarnedEver = Math.max(state.totalEarnedEver || 0, 50);
       state.money = 50;
       const cs = ensureCatState(state);
+      // Ensure demo cats are met & familiar (>=3)
+      for (const cid of [catId, 'dafu']) {
+        if (!cs.met[cid]) {
+          cs.met[cid] = {
+            metDay: 3, metSiteId: CAT_BY_ID[cid].siteId, affinity: 4, feeds: 4, pets: 2,
+            lastFedDay: 0, lastPetLogDay: 0, giftsGiven: 0, warmGiftIds: [],
+            logs: [{ day: 3, tod: '', kind: 'meet', text: `在老居民楼第一次遇见了${CAT_BY_ID[cid].name}。`, icon: '' }],
+          };
+        } else {
+          cs.met[cid].affinity = Math.max(cs.met[cid].affinity || 0, 4);
+        }
+      }
       cs.courtyard = {
         stamp: `${state.day}_${state.phase}`,
         visitors: [
@@ -8597,8 +8611,9 @@ if (typeof window !== 'undefined' && IS_DEV_MODE) {
             perchId: buyer ? 'home_yard_center' : 'home_gate_front',
             initPose: 'sit',
             flip: false,
+            jitter: 0,
             gift: keepsake
-              ? { kind: 'keepsake', keepsakeId: CAT_BY_ID[catId].keepsake.id, fromSiteId: CAT_BY_ID[catId].siteId }
+              ? { kind: 'keepsake', warmGiftId: 'ks_xiaoman', fromSiteId: CAT_BY_ID[catId].siteId }
               : { kind: 'scratch', itemId: 'scratch_t1', fromSiteId: CAT_BY_ID[catId].siteId },
           },
           {
@@ -8606,6 +8621,7 @@ if (typeof window !== 'undefined' && IS_DEV_MODE) {
             perchId: 'home_wall_left',
             initPose: 'idle2',
             flip: false,
+            jitter: 0,
             gift: null,
           },
         ],

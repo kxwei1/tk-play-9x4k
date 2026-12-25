@@ -6281,16 +6281,17 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   animation: catIdleBreatheFlip 3.2s ease-in-out infinite;
 }
 .scene-cat-wrap.pose-walk .scene-cat-img {
-  animation: catWalkBob 1.9s ease-in-out infinite;
+  animation: catIdleBreathe 2.6s ease-in-out infinite;
 }
 .scene-cat-wrap.pose-walk .scene-cat-img.is-flipped {
-  animation: catWalkBobFlip 1.9s ease-in-out infinite;
+  animation: catIdleBreatheFlip 2.6s ease-in-out infinite;
 }
+/* Grounded soft breathing for belly pose — NEVER stiffly rocks whole sprite like cardboard! */
 .scene-cat-wrap.pose-belly .scene-cat-img {
-  animation: catBellyWiggle 2.1s ease-in-out infinite;
+  animation: catBellySoftBreathe 2.4s ease-in-out infinite;
 }
 .scene-cat-wrap.pose-belly .scene-cat-img.is-flipped {
-  animation: catBellyWiggleFlip 2.1s ease-in-out infinite;
+  animation: catBellySoftBreatheFlip 2.4s ease-in-out infinite;
 }
 .scene-cat-wrap.is-narrow-perch.pose-belly .scene-cat-img {
   max-width: 68px;
@@ -6298,67 +6299,76 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
 .scene-cat-wrap.is-narrow-perch.pose-walk .scene-cat-img {
   max-width: 66px;
 }
-.scene-cat-wrap.anim-cat-pet .scene-cat-img {
-  animation: catPetRoll 0.55s cubic-bezier(0.22, 1.35, 0.36, 1), catBellyWiggle 1.8s ease-in-out 0.55s infinite;
+/* Gentle grounded upward rub when petted on wall / shy cat (zero floating flip!) */
+.scene-cat-wrap.anim-cat-nuzzle .scene-cat-img {
+  animation: catNuzzleSoft 0.56s cubic-bezier(0.25, 1.25, 0.38, 1), catIdleBreathe 2.8s ease-in-out 0.56s infinite;
 }
-.scene-cat-wrap.anim-cat-pet .scene-cat-img.is-flipped {
-  animation: catPetRollFlip 0.55s cubic-bezier(0.22, 1.35, 0.36, 1), catBellyWiggleFlip 1.8s ease-in-out 0.55s infinite;
+.scene-cat-wrap.anim-cat-nuzzle .scene-cat-img.is-flipped {
+  animation: catNuzzleSoftFlip 0.56s cubic-bezier(0.25, 1.25, 0.38, 1), catIdleBreatheFlip 2.8s ease-in-out 0.56s infinite;
 }
+/* Gentle grounded roll-settle when petted on open ground */
+.scene-cat-wrap.anim-cat-belly-soft .scene-cat-img {
+  animation: catBellySettle 0.45s cubic-bezier(0.22, 1.2, 0.36, 1), catBellySoftBreathe 2.2s ease-in-out 0.45s infinite;
+}
+.scene-cat-wrap.anim-cat-belly-soft .scene-cat-img.is-flipped {
+  animation: catBellySettleFlip 0.45s cubic-bezier(0.22, 1.2, 0.36, 1), catBellySoftBreatheFlip 2.2s ease-in-out 0.45s infinite;
+}
+/* Crisp joyful grateful hop when fed dried fish */
 .scene-cat-wrap.anim-cat-feed .scene-cat-img {
-  animation: catFeedHop 0.52s cubic-bezier(0.22, 1.4, 0.36, 1), catWalkBob 1.4s ease-in-out 0.52s infinite;
+  animation: catFeedHop 0.48s cubic-bezier(0.22, 1.35, 0.36, 1), catIdleBreathe 2.8s ease-in-out 0.48s infinite;
 }
 .scene-cat-wrap.anim-cat-feed .scene-cat-img.is-flipped {
-  animation: catFeedHopFlip 0.52s cubic-bezier(0.22, 1.4, 0.36, 1), catWalkBobFlip 1.4s ease-in-out 0.52s infinite;
+  animation: catFeedHopFlip 0.48s cubic-bezier(0.22, 1.35, 0.36, 1), catIdleBreatheFlip 2.8s ease-in-out 0.48s infinite;
 }
 
 @keyframes catIdleBreathe {
   0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(1.022, 0.98); }
+  50% { transform: scale(1.018, 0.984); }
 }
 @keyframes catIdleBreatheFlip {
   0%, 100% { transform: scale(-1, 1); }
-  50% { transform: scale(-1.022, 0.98); }
+  50% { transform: scale(-1.018, 0.984); }
 }
-@keyframes catWalkBob {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  25% { transform: translateY(-2px) rotate(-1.6deg); }
-  75% { transform: translateY(-1.5px) rotate(1.6deg); }
+@keyframes catBellySoftBreathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.028, 0.968); }
 }
-@keyframes catWalkBobFlip {
-  0%, 100% { transform: scaleX(-1) translateY(0) rotate(0deg); }
-  25% { transform: scaleX(-1) translateY(-2px) rotate(-1.6deg); }
-  75% { transform: scaleX(-1) translateY(-1.5px) rotate(1.6deg); }
+@keyframes catBellySoftBreatheFlip {
+  0%, 100% { transform: scale(-1, 1); }
+  50% { transform: scale(-1.028, 0.968); }
 }
-@keyframes catBellyWiggle {
-  0%, 100% { transform: rotate(0deg) scale(1); }
-  30% { transform: rotate(-3.2deg) scale(1.02, 0.98); }
-  70% { transform: rotate(3.2deg) scale(1.02, 0.98); }
+@keyframes catBellySettle {
+  0% { transform: scale(0.94, 1.05); opacity: 0.9; }
+  55% { transform: scale(1.04, 0.95); opacity: 1; }
+  100% { transform: scale(1, 1); opacity: 1; }
 }
-@keyframes catBellyWiggleFlip {
-  0%, 100% { transform: scaleX(-1) rotate(0deg); }
-  30% { transform: scaleX(-1) rotate(-3.2deg); }
-  70% { transform: scaleX(-1) rotate(3.2deg); }
+@keyframes catBellySettleFlip {
+  0% { transform: scale(-0.94, 1.05); opacity: 0.9; }
+  55% { transform: scale(-1.04, 0.95); opacity: 1; }
+  100% { transform: scale(-1, 1); opacity: 1; }
 }
-@keyframes catPetRoll {
-  0% { transform: scale(0.88, 1.06) rotate(-6deg); }
-  45% { transform: scale(1.08, 0.92) rotate(5deg); }
-  100% { transform: scale(1, 1) rotate(0deg); }
+@keyframes catNuzzleSoft {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(0.96, 1.06); }
+  70% { transform: scale(1.03, 0.97); }
+  100% { transform: scale(1, 1); }
 }
-@keyframes catPetRollFlip {
-  0% { transform: scaleX(-1) scale(0.88, 1.06) rotate(-6deg); }
-  45% { transform: scaleX(-1) scale(1.08, 0.92) rotate(5deg); }
-  100% { transform: scaleX(-1) scale(1, 1) rotate(0deg); }
+@keyframes catNuzzleSoftFlip {
+  0% { transform: scale(-1, 1); }
+  35% { transform: scale(-0.96, 1.06); }
+  70% { transform: scale(-1.03, 0.97); }
+  100% { transform: scale(-1, 1); }
 }
 @keyframes catFeedHop {
-  0% { transform: translateY(0) scale(1.04, 0.92); }
-  40% { transform: translateY(-9px) scale(0.96, 1.08); }
-  75% { transform: translateY(1px) scale(1.04, 0.95); }
+  0% { transform: translateY(0) scale(1.03, 0.94); }
+  40% { transform: translateY(-7px) scale(0.97, 1.06); }
+  76% { transform: translateY(1px) scale(1.03, 0.96); }
   100% { transform: translateY(0) scale(1, 1); }
 }
 @keyframes catFeedHopFlip {
-  0% { transform: scaleX(-1) translateY(0) scale(1.04, 0.92); }
-  40% { transform: scaleX(-1) translateY(-9px) scale(0.96, 1.08); }
-  75% { transform: scaleX(-1) translateY(1px) scale(1.04, 0.95); }
+  0% { transform: scaleX(-1) translateY(0) scale(1.03, 0.94); }
+  40% { transform: scaleX(-1) translateY(-7px) scale(0.97, 1.06); }
+  76% { transform: scaleX(-1) translateY(1px) scale(1.03, 0.96); }
   100% { transform: scaleX(-1) translateY(0) scale(1, 1); }
 }
 
@@ -6413,11 +6423,11 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   padding: 3.5px 9px;
   border-radius: 999px;
   background: linear-gradient(180deg, #fffdf4 0%, #fff0c8 100%);
-  border: 1.6px solid #c97f26;
+  border: 1.4px solid #c97f26;
   color: #6b3b0e;
   font-size: 10.5px;
   font-weight: 900;
-  box-shadow: 0 2px 0 rgba(140, 82, 20, 0.22), 0 4px 10px rgba(48, 28, 8, 0.16);
+  box-shadow: 0 2px 0 rgba(140, 82, 20, 0.2), 0 4px 10px rgba(48, 28, 8, 0.14);
   animation: npcBubbleBob 1.9s ease-in-out infinite;
   z-index: 4;
 }
@@ -6437,139 +6447,170 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   50% { transform: translateY(-2.5px); }
 }
 .cat-callout-heart {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   color: #eb5e74;
   display: inline-flex;
 }
 .cat-callout-heart svg { width: 100%; height: 100%; }
 
-/* Compact Non-Blocking Cat Interaction Popover ([摸摸头 免费] + [喂小鱼干 ¥1]) */
+/* 4-Tier Pure Affinity Color Scale: Green (0..2) -> Yellow (3..5) -> Orange (6..9) -> Red (10) */
+.cat-aff-green  { color: #228b5b; }
+.cat-aff-yellow { color: #c7830a; }
+.cat-aff-orange { color: #df5e20; }
+.cat-aff-red    { color: #d13047; }
+.cat-aff-bg-green  { background: #34a871; }
+.cat-aff-bg-yellow { background: #e3a320; }
+.cat-aff-bg-orange { background: #eb7334; }
+.cat-aff-bg-red    { background: #df4358; }
+
+/* B1 Warm-Cream Storybook Micro-Bubble (Single Compact Row, 2D Minimalist Doodle Icons!) */
 .cat-action-popover {
   position: absolute;
-  width: 204px;
-  background: linear-gradient(180deg, #fffdf8 0%, #fbf2de 100%);
-  border: 1.8px solid #724e2d;
-  border-radius: 15px;
-  padding: 7px 8px 8px;
-  box-shadow: 0 3px 0 rgba(92, 60, 28, 0.22), 0 8px 18px rgba(42, 26, 10, 0.22);
+  height: 28px;
+  padding: 0 6px 0 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.96) 0%, rgba(250, 241, 224, 0.96) 100%);
+  border: 1.2px solid rgba(140, 104, 62, 0.44);
+  box-shadow: 0 2px 0 rgba(124, 88, 48, 0.14), 0 4px 10px rgba(56, 36, 14, 0.15);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
   z-index: 38;
-  animation: catPopIn 0.16s cubic-bezier(0.22, 1.35, 0.36, 1);
+  animation: catPopIn 0.15s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+.cat-action-popover.is-stranger-pill {
+  padding: 0 5px;
 }
 .cat-action-popover::after {
   content: "";
   position: absolute;
   left: var(--pop-arrow-x, 50%);
-  bottom: -7px;
-  transform: translateX(-50%);
-  border-width: 7px 6px 0;
-  border-style: solid;
-  border-color: #724e2d transparent transparent;
+  bottom: -4.5px;
+  width: 7px;
+  height: 7px;
+  background: rgba(250, 241, 224, 0.98);
+  border-right: 1.2px solid rgba(140, 104, 62, 0.44);
+  border-bottom: 1.2px solid rgba(140, 104, 62, 0.44);
+  transform: translateX(-50%) rotate(45deg);
+  border-bottom-right-radius: 1.5px;
+  pointer-events: none;
 }
 .cat-action-popover.is-below::after {
   bottom: auto;
-  top: -7px;
-  border-width: 0 6px 7px;
-  border-color: transparent transparent #724e2d;
+  top: -4.5px;
+  background: rgba(255, 252, 244, 0.98);
+  border-right: none;
+  border-bottom: none;
+  border-left: 1.2px solid rgba(140, 104, 62, 0.44);
+  border-top: 1.2px solid rgba(140, 104, 62, 0.44);
 }
 @keyframes catPopIn {
-  0% { opacity: 0; transform: scale(0.86) translateY(4px); }
+  0% { opacity: 0; transform: scale(0.86) translateY(3px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
-.cat-pop-head {
-  display: flex;
+.cat-b1-meta {
+  display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-bottom: 6px;
-  padding: 0 2px;
-  font-size: 11.5px;
-  line-height: 1.1;
-}
-.cat-pop-name {
-  font-weight: 900;
-  color: #4a2e16;
-}
-.cat-pop-mood {
-  font-weight: 700;
-  color: #8c6a4a;
   font-size: 10.5px;
+  font-weight: 900;
+  color: #462f18;
+  line-height: 1;
 }
-.cat-pop-heart {
-  margin-left: auto;
-  width: 12px;
-  height: 12px;
-  color: #ef6a7e;
+.cat-b1-score {
   display: inline-flex;
+  align-items: center;
+  gap: 1.5px;
+  font-size: 10px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
-.cat-pop-heart svg { width: 100%; height: 100%; }
-.cat-pop-actions {
-  display: grid;
-  grid-template-columns: 1fr 1.12fr;
-  gap: 6px;
+.cat-b1-score svg {
+  width: 9px;
+  height: 9px;
 }
-.cat-pop-btn {
-  border-radius: 10px;
-  padding: 6px 6px;
+.cat-b1-sep {
+  width: 1px;
+  height: 12px;
+  background: rgba(138, 108, 72, 0.24);
+  margin: 0 0.5px;
+}
+.cat-b1-act {
+  position: relative;
+  border: none;
+  font-family: inherit;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 900;
-  line-height: 1;
+  gap: 1px;
+  height: 22px;
+  border-radius: 999px;
   cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.1s ease;
+  padding: 0 4.5px;
+  transition: transform 0.1s ease, filter 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.cat-pop-btn:active {
-  transform: translateY(1px) scale(0.97);
+.cat-b1-act::before {
+  /* Generous invisible finger touch halo so tiny 22px icons feel effortless on mobile! */
+  content: "";
+  position: absolute;
+  inset: -6px -3px;
 }
-.cat-pop-btn small {
-  font-size: 10px;
-  font-weight: 800;
-  opacity: 0.92;
+.cat-b1-act:active {
+  transform: scale(0.92);
 }
-.cat-pop-btn.is-pet {
-  background: linear-gradient(180deg, #fffaf0 0%, #f3e4c5 100%);
-  border: 1.5px solid #8a643d;
-  color: #54361b;
-  box-shadow: 0 2px 0 rgba(122, 86, 48, 0.22);
+.cat-b1-act svg {
+  width: 17px;
+  height: 17px;
+  display: block;
 }
-.cat-pop-btn.is-feed {
-  background: linear-gradient(180deg, #f58258 0%, #df5e36 100%);
-  border: 1.5px solid #853118;
-  color: #ffffff;
-  box-shadow: 0 2px 0 rgba(126, 42, 18, 0.28);
+.cat-b1-act.is-pet {
+  background: rgba(244, 130, 146, 0.13);
 }
-.cat-pop-btn.is-feed.is-done {
-  background: linear-gradient(180deg, #e7e1d5 0%, #d8cfc0 100%);
-  border-color: #968773;
-  color: #6a5b48;
-  box-shadow: none;
+.cat-b1-act.is-fish {
+  background: rgba(74, 168, 228, 0.14);
+  padding: 0 5.5px 0 4px;
 }
-.cat-pop-btn.is-feed.is-poor {
-  opacity: 0.72;
+.cat-b1-act.is-fish.is-poor {
+  opacity: 0.58;
+}
+.cat-b1-act.is-done {
+  background: rgba(132, 124, 112, 0.12);
+  padding: 0 5px 0 4px;
+}
+.cat-b1-yen {
+  font-size: 9px;
+  font-weight: 900;
+  color: #2c83c0;
+  line-height: 1;
+}
+.cat-b1-done-tick {
+  font-size: 9px;
+  font-weight: 900;
+  color: #3d9a6c;
+  line-height: 1;
 }
 
-/* Warm Reaction Speech Bubble & Floating Heart/Fish Particles */
+/* Warm Reaction Speech Bubble & Floating Heart/+1 Particles */
 .cat-reaction-bubble {
   position: absolute;
   transform: translate(-50%, -100%);
-  max-width: 248px;
+  max-width: 244px;
   padding: 5px 11px;
   border-radius: 12px;
-  background: rgba(255, 251, 238, 0.96);
-  border: 1.5px solid #a87744;
+  background: rgba(255, 251, 241, 0.96);
+  border: 1.3px solid rgba(154, 116, 70, 0.52);
   color: #5a3818;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
-  line-height: 1.35;
+  line-height: 1.38;
   text-align: center;
-  box-shadow: 0 3px 10px rgba(56, 36, 14, 0.16);
+  box-shadow: 0 3px 10px rgba(56, 36, 14, 0.14);
   pointer-events: none;
   z-index: 36;
-  animation: catPopIn 0.18s ease;
+  animation: catPopIn 0.16s ease;
   transition: opacity 0.24s ease;
 }
 .cat-reaction-bubble.is-below {
@@ -6586,13 +6627,13 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   background: #fde8b4;
   border-radius: 999px;
   padding: 1px 7px;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .cat-float-particle {
   position: absolute;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 37;
@@ -6605,10 +6646,28 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   height: 100%;
   filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.85));
 }
+.cat-float-plus {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11.5px;
+  font-weight: 900;
+  pointer-events: none;
+  z-index: 38;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.96), 0 -1px 0 rgba(255, 255, 255, 0.96), 1px 0 0 rgba(255, 255, 255, 0.96), -1px 0 0 rgba(255, 255, 255, 0.96);
+  animation: catFloatUp 1.22s ease-out forwards;
+}
+.cat-float-plus svg {
+  width: 11px;
+  height: 11px;
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95));
+}
 @keyframes catFloatUp {
-  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.5); }
-  20% { opacity: 1; transform: translate(-50%, -10px) scale(1.1); }
-  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.85); }
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.55); }
+  20% { opacity: 1; transform: translate(-50%, -10px) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.86); }
 }
 
 /* Courtyard Cat Gratitude Claim Modal */
@@ -6623,16 +6682,12 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   margin-bottom: 10px;
 }
 .cat-gift-avatar {
-  width: 62px;
-  height: 62px;
-  border-radius: 14px;
-  background: #fff9ec;
-  border: 1.5px solid #d7c3a0;
+  width: 60px;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  padding: 4px;
 }
 .cat-gift-avatar img {
   max-width: 100%;
@@ -6656,7 +6711,7 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   align-items: center;
   gap: 12px;
   background: linear-gradient(180deg, #fff8e2 0%, #fdecbe 100%);
-  border: 1.8px solid #df9f44;
+  border: 1.6px solid #df9f44;
   border-radius: 15px;
   padding: 12px;
 }
@@ -6665,11 +6720,10 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   border-color: #d98744;
 }
 .cat-gift-icon-glow {
-  width: 62px;
-  height: 62px;
+  width: 58px;
+  height: 58px;
   border-radius: 14px;
   background: radial-gradient(circle, #fffef6 30%, #ffe6a8 100%);
-  border: 1.5px solid #e2b564;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6687,15 +6741,10 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   font-size: 10px;
   font-weight: 900;
   color: #9e5312;
-  background: rgba(255, 252, 240, 0.85);
-  border: 1px solid #dfb06a;
-  border-radius: 999px;
-  padding: 2px 8px;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 .cat-gift-badge.is-keepsake {
   color: #a6432e;
-  border-color: #e29e88;
 }
 .cat-gift-name {
   font-size: 15px;
@@ -6711,327 +6760,280 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
 }
 .cat-gift-diary-quote {
   margin-top: 9px;
-  padding: 9px 11px;
-  border-radius: 11px;
-  background: #fffcf5;
-  border: 1.3px dashed #cbb38a;
+  padding: 8px 10px;
+  border-left: 2.5px solid #ddb376;
   font-size: 11.5px;
   font-weight: 700;
   color: #63482d;
-  line-height: 1.52;
+  line-height: 1.54;
 }
 
-/* 4th Handbook Tab: 街区猫友手账 (Cat Friends & Keepsake Diary) */
-.comp-hero-medallion.is-cat-medallion {
-  background: linear-gradient(180deg, #f39d6e 0%, #df7546 100%);
-  color: #fffdf8;
-}
-.comp-hero-medallion.is-cat-medallion svg {
-  width: 24px;
-  height: 24px;
-}
-.comp-hero-bar-fill.is-cat-bar {
-  background: linear-gradient(90deg, #f29d52 0%, #e86c52 100%);
-}
-.cat-diary-hero .comp-hero-stat svg {
-  width: 12px;
-  height: 12px;
-  color: #ea6178;
-}
-.cat-diary-hero-stats {
+/* Flat Airy 「猫友」 List Tab (ZERO Nested Boxes, ZERO Keepsake Clutter!) */
+.cat-flat-head-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 6px;
+  border-bottom: 1.5px solid #e6dbc4;
+  padding: 2px 2px 9px;
+  margin-bottom: 13px;
 }
-.cat-diary-hero-stats .comp-hero-stat {
-  white-space: nowrap;
+.cat-flat-head-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #3d2712;
 }
-.cat-diary-chapter {
-  background: linear-gradient(180deg, #fffdf8 0%, #f9f3e4 100%);
-  border: 1.5px solid #dfd2b8;
-  border-radius: 14px;
-  padding: 9px 10px 10px;
-  margin-bottom: 10px;
+.cat-flat-head-cnt {
+  font-size: 12px;
+  font-weight: 900;
+  color: #2f755d;
+  font-variant-numeric: tabular-nums;
 }
-.cat-diary-chapter.is-locked-site {
-  opacity: 0.74;
+.cat-flat-site-sec {
+  margin-bottom: 14px;
 }
-.cat-diary-chap-head {
+.cat-flat-site-sec:last-child {
+  margin-bottom: 4px;
+}
+.cat-flat-site-sec.is-locked-site {
+  opacity: 0.72;
+}
+.cat-flat-site-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 7px;
+  margin-bottom: 7px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #6b543a;
 }
-.cat-diary-lv {
+.cat-flat-site-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #e2d6be 0%, rgba(226, 214, 190, 0) 100%);
+}
+.cat-flat-site-lv {
   font-size: 10px;
   font-weight: 900;
-  color: #2f6c5a;
-  background: #dcf2ea;
-  border: 1px solid #9fd2c0;
-  border-radius: 6px;
-  padding: 1.5px 6px;
+  color: #2e705a;
 }
-.cat-diary-site-name {
-  font-size: 13px;
-  font-weight: 900;
-  color: #46301b;
-}
-.cat-diary-site-sub {
-  margin-left: auto;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #8f775c;
-}
-.cat-diary-pair-grid {
+.cat-flat-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 9px;
 }
-.cat-diary-card {
+.cat-flat-card {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   text-align: left;
   font-family: inherit;
+  padding: 8px 10px 8px 7px;
+  border-radius: 13px;
+  border: none;
   background: #fffefb;
-  border: 1.5px solid #dfd3bc;
-  border-radius: 12px;
-  padding: 7px 8px;
+  box-shadow: 0 2px 7px rgba(72, 50, 24, 0.06);
   cursor: pointer;
-  transition: transform 0.1s ease, border-color 0.15s ease;
+  transition: transform 0.1s ease, box-shadow 0.14s ease;
 }
-.cat-diary-card:not(:disabled):active {
-  transform: scale(0.98);
+.cat-flat-card:not(:disabled):active {
+  transform: scale(0.97);
 }
-.cat-diary-card.is-met {
-  border-color: #d6be96;
-  box-shadow: 0 2px 0 rgba(136, 102, 58, 0.12);
-}
-.cat-diary-card.has-keepsake {
-  background: linear-gradient(180deg, #fffdf6 0%, #fff4dc 100%);
-  border-color: #dfa858;
-}
-.cat-diary-card:disabled {
+.cat-flat-card:disabled {
   cursor: default;
-  background: #f5f0e4;
+  background: rgba(242, 236, 222, 0.65);
+  box-shadow: none;
 }
-.cat-diary-thumb {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  background: #f6efe0;
-  border: 1px solid #e3d6be;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px;
+.cat-flat-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
   flex-shrink: 0;
 }
-.cat-diary-thumb img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+.cat-flat-img.is-sil {
+  filter: brightness(0) opacity(0.14);
 }
-.cat-diary-thumb.is-silhouette img {
-  filter: brightness(0.25) opacity(0.22);
-}
-.cat-diary-thumb.is-mystery img {
-  filter: brightness(0.15) opacity(0.15) blur(0.6px);
-}
-.cat-diary-ks-dot {
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #fff9e6;
-  border: 1.5px solid #d99136;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  box-shadow: 0 1px 3px rgba(96, 56, 12, 0.25);
-}
-.cat-diary-ks-dot img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.cat-diary-meta {
-  min-width: 0;
+.cat-flat-info {
   flex: 1;
+  min-width: 0;
 }
-.cat-diary-cname-row {
+.cat-flat-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
+  margin-bottom: 6px;
 }
-.cat-diary-cname {
+.cat-flat-name {
   font-size: 13px;
   font-weight: 900;
-  color: #462e18;
-  line-height: 1.2;
+  color: #3f2914;
+  line-height: 1.15;
 }
-.cat-diary-feed-cnt {
+.cat-flat-name.is-muted {
+  font-size: 12px;
+  color: #9e8c74;
+}
+.cat-flat-score {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   font-size: 10.5px;
   font-weight: 900;
-  color: #d8526a;
+  font-variant-numeric: tabular-nums;
 }
-.cat-diary-feed-cnt svg {
-  width: 10px;
-  height: 10px;
+.cat-flat-score svg {
+  width: 9.5px;
+  height: 9.5px;
 }
-.cat-diary-ctag {
-  font-size: 10px;
-  font-weight: 700;
-  color: #8b7256;
-  white-space: nowrap;
+.cat-flat-track {
+  height: 4.5px;
+  border-radius: 99px;
+  background: #efe6d5;
   overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 2px;
 }
-.cat-diary-ks-pill {
-  margin-top: 4px;
-  font-size: 9.5px;
-  font-weight: 800;
-  color: #9a8064;
-  background: #f2ead9;
-  border-radius: 6px;
-  padding: 1.5px 5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cat-diary-ks-pill.is-lit {
-  color: #9a4c14;
-  background: #fde5b8;
+.cat-flat-track > i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.25s ease;
 }
 
-/* Cat Diary Detail Overlay */
-.cat-detail-stage {
-  position: relative;
-  width: 100%;
-  height: 138px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #eff8f3 0%, #f9f1de 100%);
-  border: 1.5px solid #d5c7aa;
+/* 《深宫曲》-Style Chronological Memory Overlay (猫友记事) */
+.cat-chron-body {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px 12px 24px;
-  cursor: pointer;
-  margin-bottom: 10px;
-}
-.cat-detail-stage img {
-  max-height: 98px;
-  max-width: 80%;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 6px rgba(62, 42, 20, 0.18));
-}
-.cat-pose-chip {
-  position: absolute;
-  bottom: 7px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #5c4228;
-  background: rgba(255, 253, 246, 0.92);
-  border: 1px solid #d2be9c;
-  border-radius: 999px;
-  padding: 2px 10px;
-  white-space: nowrap;
-}
-.cat-detail-stats-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 5px;
-  margin-bottom: 10px;
-}
-.cat-stat-pill {
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #6b4e30;
-  background: #f6eedc;
-  border: 1px solid #e0d1b4;
-  border-radius: 999px;
-  padding: 2.5px 8px;
-}
-.cat-diary-keepsake-box {
-  background: linear-gradient(180deg, #fffaf0 0%, #fdf0d6 100%);
-  border: 1.6px solid #dfaf62;
-  border-radius: 13px;
-  padding: 10px 11px;
+  flex-direction: column;
+  max-height: 68vh;
+  padding: 14px 16px 16px;
   text-align: left;
 }
-.cat-diary-keepsake-box.is-pending {
-  background: #f8f3e8;
-  border-style: dashed;
-  border-color: #cdb998;
-  text-align: center;
-}
-.cat-diary-ks-top {
+.cat-chron-hero {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-.cat-diary-ks-img {
-  width: 48px;
-  height: 48px;
-  border-radius: 11px;
-  background: #fffdf6;
-  border: 1.5px solid #e2b96c;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5px;
+  gap: 13px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid #e6dbc4;
+  margin-bottom: 11px;
   flex-shrink: 0;
 }
-.cat-diary-ks-img img {
-  max-width: 100%;
-  max-height: 100%;
+.cat-chron-photo {
+  width: 78px;
+  height: 78px;
   object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 3px 5px rgba(68, 44, 18, 0.16));
 }
-.cat-diary-ks-badge {
-  font-size: 10px;
+.cat-chron-meta {
+  flex: 1;
+  min-width: 0;
+}
+.cat-chron-name-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+.cat-chron-name {
+  font-size: 17px;
   font-weight: 900;
-  color: #a6462e;
+  color: #3d2712;
 }
-.cat-diary-ks-name {
-  font-size: 14px;
-  font-weight: 900;
-  color: #462a10;
-  margin-top: 2px;
-}
-.cat-diary-story-paper {
-  background: #fffef9;
-  border: 1px solid #e6d5b4;
-  border-radius: 9px;
-  padding: 8px 10px;
+.cat-chron-loc {
   font-size: 11.5px;
-  font-weight: 700;
-  color: #5e442a;
-  line-height: 1.54;
+  font-weight: 800;
+  color: #8c7558;
+  margin-bottom: 7px;
 }
-.cat-diary-pending-title {
-  font-size: 12.5px;
+.cat-chron-sec-title {
+  font-size: 12px;
   font-weight: 900;
-  color: #6b5238;
-  margin-bottom: 4px;
+  color: #7c6244;
+  margin-bottom: 9px;
+  flex-shrink: 0;
 }
-.cat-diary-pending-desc {
-  font-size: 11px;
+.cat-chron-scroll {
+  overflow-y: auto;
+  padding-right: 4px;
+  flex: 1;
+  min-height: 140px;
+  max-height: 310px;
+}
+.cat-chron-list {
+  position: relative;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cat-chron-list::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  bottom: 6px;
+  width: 1.5px;
+  background: #e3d5bc;
+}
+.cat-chron-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 9px;
+}
+.cat-chron-row::before {
+  content: "";
+  position: absolute;
+  left: -15px;
+  top: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d2be9e;
+  border: 1.5px solid #fdf9ee;
+}
+.cat-chron-row.is-gift::before {
+  background: #e67e3e;
+  width: 8px;
+  height: 8px;
+  left: -15.5px;
+}
+.cat-chron-row.is-mile::before {
+  background: #3aa878;
+}
+.cat-chron-main {
+  flex: 1;
+  min-width: 0;
+}
+.cat-chron-day {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #9e8464;
+  margin-bottom: 2px;
+}
+.cat-chron-row.is-gift .cat-chron-day {
+  color: #b8621c;
+}
+.cat-chron-row.is-mile .cat-chron-day {
+  color: #257a55;
+}
+.cat-chron-txt {
+  font-size: 12px;
   font-weight: 700;
-  color: #8c7458;
-  line-height: 1.48;
+  color: #4f3922;
+  line-height: 1.52;
+}
+.cat-chron-icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+  margin-top: 2px;
+  filter: drop-shadow(0 1.5px 2px rgba(72, 44, 16, 0.2));
+}
+.cat-chron-empty {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8c7558;
+  line-height: 1.5;
 }

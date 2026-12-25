@@ -1,11 +1,17 @@
-// Neighborhood Stray Cats Ecosystem for 《垃圾大王》
-// 10 Scavenging Scenes x 2 Exclusive Pure Chinese Native Cats = 20 Cats (4 Poses Each)
-// + 11th Scene (Home Courtyard) Rotating Unlocked Visitors & Heartfelt Gratitude Delivery
-// + 20 Non-Sellable Keepsakes & Cozy Cat-Friend Diary (猫友手账)
+// Neighborhood Stray Cats Ecosystem for 《垃圾大王》 (v1.6.8)
+// - Unlocks ONLY after first recycling buyer visit / first income (player has money for ¥1 dried fish)
+// - 10 Scavenging Scenes x 2 Exclusive Pure Chinese Native Cats = 20 Cats
+// - 0..10 Pure Companionship Affinity: ¥1 dried fish = +1/day (max 1/day/cat); petting = free emotional warmth (0 affinity)
+// - Must interact >=1 time to "meet" (record in 猫友手账); affinity >= 3 unlocks Home Courtyard visits & gratitude gifts
+// - 20 Decoupled Shared Warm Keepsakes (ANY familiar cat can bring ANY cozy keepsake)
+// - Chronological 《深宫曲》-style per-cat memory log (相伴记事)
+// - Strictly ZERO garbage-pile / floating perches across all 11 scenes (solid ledges + multi-zone clean ground)
 
-import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=167';
+import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=168';
 
 export const CAT_FEED_COST = 1; // Strictly fixed ¥1 dried fish — NEVER scales with level!
+export const CAT_MAX_AFFINITY = 10;
+export const CAT_COURTYARD_MIN_AFFINITY = 3; // Feed 3 times -> familiar -> visits courtyard & brings gifts!
 
 function makeCatSprites(id) {
   return {
@@ -16,6 +22,48 @@ function makeCatSprites(id) {
   };
 }
 
+/**
+ * Pure color-coded affinity tier (ZERO developer text titles shown to player!):
+ * 0~2 green -> 3~5 yellow -> 6~9 orange -> 10 red
+ */
+export function getCatAffinityTone(score = 0) {
+  const n = Math.max(0, Math.min(CAT_MAX_AFFINITY, Math.floor(Number(score) || 0)));
+  if (n >= 10) return 'red';
+  if (n >= 6) return 'orange';
+  if (n >= 3) return 'yellow';
+  return 'green';
+}
+
+/**
+ * Shared 20-item cozy non-sellable keepsake pool (DECOUPLED from individual cats!).
+ * Any familiar stray cat (affinity >= 3) can randomly bring any cozy keepsake to your courtyard,
+ * and the real gift + giver + date are permanently written into that cat's personal 相伴记事!
+ */
+export const CAT_WARM_GIFTS = [
+  { id: 'ks_xiaoman', name: '金黄银杏叶', icon: `assets/cats/keepsake_xiaoman.png${ASSET_VER}`, story: '{cat}悄悄穿过院门，把一片完整金黄的银杏叶放在你脚边，歪头轻轻蹭了蹭你的裤脚。' },
+  { id: 'ks_dafu', name: '透亮蓝玻璃弹珠', icon: `assets/cats/keepsake_dafu.png${ASSET_VER}`, story: '{cat}踱进院子，从嘴边滚出一颗擦得锃亮的蓝玻璃弹珠送给了你。' },
+  { id: 'ks_jingzhang', name: '旧铜纽扣', icon: `assets/cats/keepsake_jingzhang.png${ASSET_VER}`, story: '{cat}端端正正坐在青石板上，把一枚捡来擦亮的旧铜纽扣交到你脚边。' },
+  { id: 'ks_danhuang', name: '幸运四叶草', icon: `assets/cats/keepsake_danhuang.png${ASSET_VER}`, story: '{cat}献宝似的跑进小院，把从路边草坪挑来的幸运四叶草轻轻放在你面前。' },
+  { id: 'ks_zhaocai', name: '红绳小铜铃', icon: `assets/cats/keepsake_zhaocai.png${ASSET_VER}`, story: '院门口传来清脆的叮当声——{cat}叼着一枚系着小红绳的小铜铃，稳稳放到了石板上。' },
+  { id: 'ks_aoliao', name: '红毛线小球', icon: `assets/cats/keepsake_aoliao.png${ASSET_VER}`, story: '{cat}一路拍着半截红毛线球滚进小院，玩得不亦乐乎后，郑重把它推到了你脚边。' },
+  { id: 'ks_xiaoba', name: '星星小发卡', icon: `assets/cats/keepsake_xiaoba.png${ASSET_VER}`, story: '{cat}顺路来院里串门，轻轻放下一枚亮闪闪的黄色星星小发卡送给你。' },
+  { id: 'ks_naitang', name: '折纸小星星', icon: `assets/cats/keepsake_naitang.png${ASSET_VER}`, story: '{cat}安静蹲在院门内，脚边整齐放着两颗不知从哪儿寻来的粉嫩折纸小星星。' },
+  { id: 'ks_zhima', name: '亮晶晶银拉环', icon: `assets/cats/keepsake_zhima.png${ASSET_VER}`, story: '{cat}在街角挑出最亮晶晶的一枚银拉环，一路珍重叼来放进你的小院。' },
+  { id: 'ks_banban', name: '黑白双色小纽扣', icon: `assets/cats/keepsake_banban.png${ASSET_VER}`, story: '{cat}专门叼来一枚一半黑一半白的小纽扣，放在你脚边得意地喵了一声。' },
+  { id: 'ks_momo', name: '翠蓝小羽毛', icon: `assets/cats/keepsake_momo.png${ASSET_VER}`, story: '{cat}踏着微风来到小院，轻轻放下了一根在树荫下捡到的翠蓝色小羽毛。' },
+  { id: 'ks_quqi', name: '圆滚滚小松果', icon: `assets/cats/keepsake_quqi.png${ASSET_VER}`, story: '{cat}从松树下挑了一颗最圆滚滚的小松果，一路护着送到了你的院子里。' },
+  { id: 'ks_huajuan', name: '粉嫩山茶花', icon: `assets/cats/keepsake_huajuan.png${ASSET_VER}`, story: '{cat}轻轻叼着一朵刚落下的粉嫩山茶花走进小院，花瓣上还带着微甜的花香。' },
+  { id: 'ks_taxue', name: '雪白小贝壳', icon: `assets/cats/keepsake_taxue.png${ASSET_VER}`, story: '{cat}轻快地来敲小院门，送给你一枚在喷泉池边发现的洁白小贝壳。' },
+  { id: 'ks_meiqiu', name: '暖橙小枫叶', icon: `assets/cats/keepsake_meiqiu.png${ASSET_VER}`, story: '{cat}悄无声息地溜进小院，放下了一片红得发亮的暖橙色小枫叶，陪你坐了好一会儿。' },
+  { id: 'ks_tangyuan', name: '圆润白鹅卵石', icon: `assets/cats/keepsake_tangyuan.png${ASSET_VER}`, story: '{cat}从水池边叼回一颗圆润光滑的白鹅卵石，轻轻推到了你脚边。' },
+  { id: 'ks_huzi', name: '完整小橡果', icon: `assets/cats/keepsake_huzi.png${ASSET_VER}`, story: '{cat}大步跨进院门，把一颗戴着小帽子的完整橡果稳稳放到你脚边。' },
+  { id: 'ks_maoqiu', name: '粉色毛绒小球', icon: `assets/cats/keepsake_maoqiu.png${ASSET_VER}`, story: '{cat}摇着尾巴走进小院，大方分享了自己最爱滚来滚去的粉色毛绒小球。' },
+  { id: 'ks_xueqiu', name: '白色小雏菊', icon: `assets/cats/keepsake_xueqiu.png${ASSET_VER}`, story: '{cat}一路轻盈走来，把一朵洁白淡雅的小雏菊轻放在了你的青石院阶上。' },
+  { id: 'ks_yuanbao', name: '红绳旧铜钱', icon: `assets/cats/keepsake_yuanbao.png${ASSET_VER}`, story: '{cat}眯着笑眼来敲小院门，从爪边推来一枚系着红绳的幸运旧铜钱。' },
+];
+
+export const WARM_GIFT_BY_ID = Object.fromEntries(CAT_WARM_GIFTS.map((g) => [g.id, g]));
+
 export const CAT_ROSTER = [
   // Lv.1 老居民楼 — 定制真猫「小满」&「大福」
   {
@@ -23,48 +71,24 @@ export const CAT_ROSTER = [
     num: 1,
     name: '小满',
     siteId: 'residential',
-    coatTag: '狸三花 · 白胸',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('xiaoman'),
-    petLines: [
-      '呼噜呼噜~ 小满翻出软软的小肚皮给你摸！',
-      '小满蹭了蹭你的指尖，尾巴卷成小问号~',
-    ],
-    feedLines: [
-      '小满咔哧咔哧吃得真香，蹭了蹭你的裤脚~',
-      '吃饱小鱼干的小满歪着头，记住了你的味道~',
-    ],
-    keepsake: {
-      id: 'ks_xiaoman',
-      name: '完整金黄银杏叶',
-      icon: `assets/cats/keepsake_xiaoman.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，小满悄悄穿过院门，把一片没咬坏的金黄银杏叶放在青石板上，歪头轻轻蹭了蹭你的裤脚。',
-    },
+    shyPetLines: ['小满歪头闻了闻你的指尖，轻轻摇了摇尾巴~', '小满微眯起眼，似乎并不讨厌你的抚摸~'],
+    petLines: ['呼噜呼噜~ 小满舒服得直蹭你的掌心！', '小满开心得尾巴卷成了小问号~'],
+    feedLines: ['小满开心地吃掉小鱼干，轻轻蹭了蹭你~', '小满眯眼朝你喵了一声，记住了你的味道~'],
   },
   {
     id: 'dafu',
     num: 2,
     name: '大福',
     siteId: 'residential',
-    coatTag: '白围脖 · 小咖嘴',
     sizeScale: 1.01,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('dafu'),
-    petLines: [
-      '大福露着圆滚滚的白肚皮直打呼噜，超乖！',
-      '摸到下巴了~ 大福眯着眼轻轻踩起小奶来~',
-    ],
-    feedLines: [
-      '大福迈着大白围脖神气凑近，一口叼走小鱼干！',
-      '吃得满嘴喷香~ 大福朝你认真喵了一声！',
-    ],
-    keepsake: {
-      id: 'ks_dafu',
-      name: '透亮蓝玻璃弹珠',
-      icon: `assets/cats/keepsake_dafu.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，大福迈着雪白大围脖神气地踱进院子，从嘴边滚出一颗擦得锃亮的蓝玻璃弹珠送给了你。',
-    },
+    shyPetLines: ['大福认真打量了你两眼，乖乖让你顺了顺毛~', '大福轻抖了一下耳朵，发出细细的呼噜声~'],
+    petLines: ['大福眯着眼直打呼噜，超乖！', '摸到下巴啦~ 大福舒服得轻轻踩起小奶来~'],
+    feedLines: ['大福开心地叼走小鱼干，朝你认真喵了一声！', '大福吃得心满意足，尾巴神气地翘了起来~'],
   },
   // Lv.2 大学城宿舍
   {
@@ -72,48 +96,24 @@ export const CAT_ROSTER = [
     num: 3,
     name: '警长',
     siteId: 'university',
-    coatTag: '黑猫警长 · 酷飒',
     sizeScale: 1.0,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('jingzhang'),
-    petLines: [
-      '严肃站岗的警长一被摸头，秒变翻肚皮小乖猫！',
-      '警长喉咙里发出稳稳的呼噜声，默许你继续撸~',
-    ],
-    feedLines: [
-      '警长接过小鱼干干脆吃光，朝你敬了个猫猫注目礼！',
-      '吃饱后警长晃着黑尾巴，悄悄记住了你家方向~',
-    ],
-    keepsake: {
-      id: 'ks_jingzhang',
-      name: '擦亮的旧铜纽扣',
-      icon: `assets/cats/keepsake_jingzhang.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，大学城值完班的警长绕道来小院，端端正正坐下，把一枚捡来擦亮的旧铜纽扣交到你脚边。',
-    },
+    shyPetLines: ['严肃的警长警惕地闻了闻你的手，勉强准你摸一下~', '警长绷着脸让你顺了顺脑袋，耳朵悄悄向后折~'],
+    petLines: ['警长喉咙里发出稳稳的呼噜声，默许你继续撸~', '平时严肃的警长一被摸头，瞬间眯起眼来！'],
+    feedLines: ['警长干脆利落地吃掉小鱼干，朝你点了点头！', '警长晃着尾巴，悄悄记住了你的好~'],
   },
   {
     id: 'danhuang',
     num: 4,
     name: '蛋黄',
     siteId: 'university',
-    coatTag: '经典橘白 · 金被银床',
     sizeScale: 1.04,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('danhuang'),
-    petLines: [
-      '胖乎乎的蛋黄一摸就倒，亮出雪白大肚皮打滚~',
-      '蛋黄舒服得直眯眼，粉红小肉垫一蜷一蜷的！',
-    ],
-    feedLines: [
-      '听见小鱼干响动，蛋黄立马支棱起身大快朵颐！',
-      '蛋黄舔干净嘴角，心满意足地蹭了蹭你的手背~',
-    ],
-    keepsake: {
-      id: 'ks_danhuang',
-      name: '幸运四叶草小枝',
-      icon: `assets/cats/keepsake_danhuang.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，蛋黄圆滚滚地跑进小院，献宝似的把从宿舍草坪挑来的幸运四叶草放在了你面前。',
-    },
+    shyPetLines: ['圆滚滚的蛋黄眨巴眨巴眼，乖乖低下头给你摸~', '蛋黄软乎乎地缩了缩脖子，发出一声轻呼噜~'],
+    petLines: ['蛋黄舒服得直眯眼，粉红小肉垫一蜷一蜷的！', '胖乎乎的蛋黄一摸就呼噜得像台小马达~'],
+    feedLines: ['蛋黄开心极了，吃完小鱼干蹭了蹭你的手背~', '一见到小鱼干，蛋黄整只猫都亮晶晶的！'],
   },
   // Lv.3 商业街后巷
   {
@@ -121,48 +121,24 @@ export const CAT_ROSTER = [
     num: 5,
     name: '招财',
     siteId: 'commercial',
-    coatTag: '单袖橘白 · 麒麟臂',
     sizeScale: 1.03,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('zhaocai'),
-    petLines: [
-      '招财举起一橘一白两只小爪，开心翻肚皮撒娇！',
-      '摸摸招财的小圆脸，今天一定顺顺利利发小财~',
-    ],
-    feedLines: [
-      '招财大步走来吃掉小鱼干，尾巴竖得像小天线！',
-      '单袖小胖吃得津津有味，临走还回头看了你好几眼~',
-    ],
-    keepsake: {
-      id: 'ks_zhaocai',
-      name: '红绳小铜铃',
-      icon: `assets/cats/keepsake_zhaocai.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，院门口传来清脆的叮当声——招财叼着一枚系着小红绳的小铜铃，稳稳放到了石板上。',
-    },
+    shyPetLines: ['招财歪着小圆脸让你摸了两下，眼神亮晶晶~', '招财抖抖胡须，友善地轻碰了碰你的手心~'],
+    petLines: ['摸摸招财的小圆脸，今天一定顺顺利利~', '招财舒服地仰起小下巴，呼噜声软绵绵的！'],
+    feedLines: ['招财开心地吃掉小鱼干，尾巴竖得像小天线！', '招财满心欢喜，临走还回头看了你好几眼~'],
   },
   {
     id: 'aoliao',
     num: 6,
     name: '奥利奥',
     siteId: 'commercial',
-    coatTag: '花斑奶牛 · 戏精',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('aoliao'),
-    petLines: [
-      '戏精奥利奥顺势原地打了个滚，小爪爪在空中乱划！',
-      '奥利奥呼噜得像台小摩托，眼神亮晶晶的~',
-    ],
-    feedLines: [
-      '奥利奥三两口炫完小鱼干，原地蹦跶了一下！',
-      '小鱼干真香！奥利奥用脑门轻轻顶了顶你的手~',
-    ],
-    keepsake: {
-      id: 'ks_aoliao',
-      name: '半截红毛线球',
-      icon: `assets/cats/keepsake_aoliao.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，奥利奥一路拍着半截红毛线球滚进小院，玩得不亦乐乎后，郑重把它推到了你脚边。',
-    },
+    shyPetLines: ['奥利奥好奇地凑近闻了闻，甩着尾巴让你摸~', '奥利奥歪头看了你一眼，轻轻喵了一声~'],
+    petLines: ['奥利奥呼噜得像台小摩托，眼神亮晶晶的~', '奥利奥开心地拿脑门直顶你的手指！'],
+    feedLines: ['奥利奥兴奋地原地蹦跶了一下，超喜欢小鱼干！', '奥利奥用脑门轻轻顶了顶你表示感谢~'],
   },
   // Lv.4 潮玩厂尾货仓
   {
@@ -170,48 +146,24 @@ export const CAT_ROSTER = [
     num: 7,
     name: '小八',
     siteId: 'toyfactory',
-    coatTag: '自然高白 · 橘色块',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('xiaoba'),
-    petLines: [
-      '小八立马软乎乎摊成白年糕，露出粉嫩小肉垫！',
-      '摸到头顶橘色块啦~ 小八舒服得轻轻哼唧了一声~',
-    ],
-    feedLines: [
-      '小八迈着小碎步冲过来，小鱼干秒没！',
-      '吃完小鱼干的小八开心舔舔鼻尖，眼神黏糊糊的~',
-    ],
-    keepsake: {
-      id: 'ks_xiaoba',
-      name: '闪亮星星小发卡',
-      icon: `assets/cats/keepsake_xiaoba.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，小八从潮玩厂门前顺路来串门，轻轻放下一枚亮闪闪的黄色星星小发卡送给你。',
-    },
+    shyPetLines: ['小八轻轻蹭了一下你的指尖，乖巧得像团软云~', '小八眨着圆眼睛，安安静静让你顺毛~'],
+    petLines: ['小八舒服得轻轻哼唧了一声，软乎乎的！', '小八眯着眼摇起小尾巴，黏糊糊地贴着你~'],
+    feedLines: ['小八开心舔舔鼻尖，眼神亮晶晶地看着你~', '小八吃饱小鱼干后轻轻喵了一声致谢~'],
   },
   {
     id: 'naitang',
     num: 8,
     name: '奶糖',
     siteId: 'toyfactory',
-    coatTag: '粉彩三花 · 淡橘雾蓝',
     sizeScale: 0.98,
     idle2Kind: 'lick',
     sprites: makeCatSprites('naitang'),
-    petLines: [
-      '软甜的奶糖歪倒在地露出毛茸茸小肚皮，超治愈！',
-      '奶糖轻轻舔了舔你的指尖，温柔得像颗融化的糖~',
-    ],
-    feedLines: [
-      '奶糖斯文地小口吃完小鱼干，浅蓝眼睛弯成月牙~',
-      '奶糖吃完鱼干蹭了蹭你，记住你身上的暖意啦~',
-    ],
-    keepsake: {
-      id: 'ks_naitang',
-      name: '彩纸折的小星星',
-      icon: `assets/cats/keepsake_naitang.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，温柔的奶糖安静蹲在院门内，脚边整齐放着两颗不知从哪儿寻来的粉嫩折纸小星星。',
-    },
+    shyPetLines: ['温柔的奶糖轻轻靠过来，让你摸了摸脑袋~', '奶糖安安静静地眯起浅蓝眼睛，软甜治愈~'],
+    petLines: ['奶糖轻轻舔了舔你的指尖，温柔得像融化的糖~', '奶糖发出细软的呼噜声，整只猫都软绵绵的~'],
+    feedLines: ['奶糖斯文地吃完小鱼干，眼睛弯成了小月牙~', '奶糖蹭了蹭你的手背，记住你身上的暖意啦~'],
   },
   // Lv.5 科技园写字楼
   {
@@ -219,48 +171,24 @@ export const CAT_ROSTER = [
     num: 9,
     name: '芝麻',
     siteId: 'techpark',
-    coatTag: '银灰虎斑 · 绿眼',
     sizeScale: 1.0,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('zhima'),
-    petLines: [
-      '酷酷的芝麻被摸了两下就破功，翻身露出银白肚皮！',
-      '芝麻眯起翡翠绿眼，喉咙里咕噜咕噜响个不停~',
-    ],
-    feedLines: [
-      '芝麻利落地吃掉小鱼干，尾巴高高翘起表示很满意！',
-      '干完一顿加餐，芝麻友好地用脸颊蹭了蹭你~',
-    ],
-    keepsake: {
-      id: 'ks_zhima',
-      name: '亮晶晶银拉环',
-      icon: `assets/cats/keepsake_zhima.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，芝麻在写字楼下挑出最亮晶晶的一枚银拉环，一路珍重叼来放进你的小院。',
-    },
+    shyPetLines: ['高冷的芝麻瞥了你一眼，默认允许你顺两下毛~', '芝麻轻轻甩着尾巴，慢条斯理地享受摸头~'],
+    petLines: ['芝麻眯起绿眼睛，喉咙里咕噜咕噜响个不停~', '平时酷酷的芝麻被你一摸就彻底放松啦！'],
+    feedLines: ['芝麻利落地吃掉小鱼干，尾巴高高翘起表示满意！', '芝麻友好地用脸颊蹭了蹭你表示感谢~'],
   },
   {
     id: 'banban',
     num: 10,
     name: '半半',
     siteId: 'techpark',
-    coatTag: '阴阳脸 · 半黑半橘',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('banban'),
-    petLines: [
-      '半半歪着一黑一橘的小花脸躺倒撒娇，太萌啦！',
-      '摸摸半半的小耳朵，它开心得两只后爪直扑腾~',
-    ],
-    feedLines: [
-      '半半欢快地走近吃掉小鱼干，一双亮眼笑眯眯的！',
-      '半半吃完鱼干晃着花尾巴，悄悄记住了你的小院~',
-    ],
-    keepsake: {
-      id: 'ks_banban',
-      name: '黑白双色小纽扣',
-      icon: `assets/cats/keepsake_banban.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，半半专门叼来一枚和它一样“一半黑一半白”的小纽扣，放在你脚边得意地喵了一声。',
-    },
+    shyPetLines: ['半半歪着小花脸看你，小耳朵抖了抖~', '半半乖乖坐着让你顺了顺毛，发出轻呼噜~'],
+    petLines: ['摸摸半半的小耳朵，它开心得直晃尾巴~', '半半笑眯眯地蹭着你的掌心，超粘人！'],
+    feedLines: ['半半欢快地吃完小鱼干，一双亮眼笑眯眯的！', '半半晃着尾巴轻喵一声，记住你的好啦~'],
   },
   // Lv.6 青瓷古窑坡
   {
@@ -268,48 +196,24 @@ export const CAT_ROSTER = [
     num: 11,
     name: '墨墨',
     siteId: 'kiln',
-    coatTag: '乌云盖雪 · 国风名相',
     sizeScale: 1.01,
     idle2Kind: 'lick',
     sprites: makeCatSprites('momo'),
-    petLines: [
-      '端庄的墨墨一被顺毛就躺平，雪白肚皮随便摸~',
-      '墨墨慢悠悠眯眼打呼噜，自带古窑午后的慵懒劲儿~',
-    ],
-    feedLines: [
-      '墨墨优雅踱步上前吃完小鱼干，朝你轻点了点头！',
-      '小鱼干合胃口极了，墨墨甩甩墨黑尾巴记住了你~',
-    ],
-    keepsake: {
-      id: 'ks_momo',
-      name: '翠蓝小羽毛',
-      icon: `assets/cats/keepsake_momo.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，墨墨踏着青瓦微风来到小院，轻轻放下了一根在古窑竹林捡到的翠蓝色小羽毛。',
-    },
+    shyPetLines: ['端庄的墨墨优雅低下头，准你轻轻顺毛~', '墨墨慢悠悠眨了眨眼，自带午后的慵懒劲儿~'],
+    petLines: ['墨墨慢悠悠眯眼打呼噜，温柔又舒心~', '墨墨轻蹭着你的手心，一副很信赖你的模样~'],
+    feedLines: ['墨墨优雅地吃完小鱼干，朝你轻点了点头！', '墨墨甩甩乌黑尾巴，满眼欢喜地望着你~'],
   },
   {
     id: 'quqi',
     num: 12,
     name: '曲奇',
     siteId: 'kiln',
-    coatTag: '金丝玳瑁 · 焦糖碎金',
     sizeScale: 1.0,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('quqi'),
-    petLines: [
-      '曲奇眯眼笑成一团焦糖小饼干，翻着肚皮呼噜不停~',
-      '摸摸曲奇暖烘烘的背毛，手感像晒透太阳的毛毯！',
-    ],
-    feedLines: [
-      '曲奇轻快走来吃光小鱼干，温温柔柔蹭了蹭你~',
-      '曲奇满足地舔完嘴角，金棕色眼睛里闪着小星星~',
-    ],
-    keepsake: {
-      id: 'ks_quqi',
-      name: '圆滚滚小松果',
-      icon: `assets/cats/keepsake_quqi.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，曲奇从古窑坡松树下挑了一颗最圆滚滚的小松果，一路护着送到了你的院子里。',
-    },
+    shyPetLines: ['曲奇暖烘烘地靠着台面，乖乖给你摸了摸头~', '曲奇眨着暖棕色眼睛，轻声呼噜起来~'],
+    petLines: ['摸摸曲奇暖烘烘的背毛，像晒透太阳的小毛毯！', '曲奇眯眼笑成一团小饼干，呼噜不停~'],
+    feedLines: ['曲奇温温柔柔地蹭了蹭你，小鱼干合胃口极了！', '曲奇满足地舔完嘴角，眼睛里闪着小星星~'],
   },
   // Lv.7 花园小区
   {
@@ -317,48 +221,24 @@ export const CAT_ROSTER = [
     num: 13,
     name: '花卷',
     siteId: 'apartment',
-    coatTag: '经典三花 · 浓黑亮橘',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('huajuan'),
-    petLines: [
-      '花卷麻利地翻过身露出白肚皮，邀你多摸两把！',
-      '花卷开心得小耳朵直抖，发出细细软软的呼噜声~',
-    ],
-    feedLines: [
-      '花卷迈着轻盈猫步吃完小鱼干，尾巴摇出小浪花！',
-      '吃饱喝足的花卷蹭了蹭你，准备找天去小院做客~',
-    ],
-    keepsake: {
-      id: 'ks_huajuan',
-      name: '粉嫩山茶花',
-      icon: `assets/cats/keepsake_huajuan.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，花卷轻轻叼着一朵刚落下的粉嫩山茶花走进小院，花瓣上还带着花园里的清香。',
-    },
+    shyPetLines: ['花卷轻巧地低下脑袋，好奇地蹭了蹭你~', '花卷小耳朵一动一动的，很享受轻柔摸头~'],
+    petLines: ['花卷开心得小耳朵直抖，发出细细软软的呼噜声~', '花卷主动把脑袋往你手心钻，超撒娇！'],
+    feedLines: ['花卷开心地吃完小鱼干，尾巴摇出小浪花！', '花卷蹭了蹭你的指尖，朝你甜甜地喵了一声~'],
   },
   {
     id: 'taxue',
     num: 14,
     name: '踏雪',
     siteId: 'apartment',
-    coatTag: '踏雪寻梅 · 玄黑四白袜',
     sizeScale: 1.0,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('taxue'),
-    petLines: [
-      '踏雪张嘴开心一笑，举着四只小白袜翻肚皮打滚！',
-      '摸到绿眼小黑侠的痒痒肉啦，呼噜声超大声~',
-    ],
-    feedLines: [
-      '踏雪穿着四只小白袜大步赶来，一口吞下小鱼干！',
-      '踏雪吃饱后神气抬头，记住你这位靠谱朋友啦~',
-    ],
-    keepsake: {
-      id: 'ks_taxue',
-      name: '雪白小贝壳',
-      icon: `assets/cats/keepsake_taxue.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，踏雪踩着四只雪白小袜子来敲门，送给你一枚在花园喷泉边发现的洁白小贝壳。',
-    },
+    shyPetLines: ['踏雪眨巴着亮绿大眼，乖巧地让你顺毛~', '踏雪踩了踩前爪，发出小小一声呼噜~'],
+    petLines: ['摸到踏雪的痒痒肉啦，呼噜声超大声~', '踏雪开心得眯眼直笑，尾巴轻轻拍着地面！'],
+    feedLines: ['踏雪兴高采烈地吃完小鱼干，神气地抬起头！', '踏雪朝你欢快地喵了一声，超喜欢你~'],
   },
   // Lv.8 影视城道具库
   {
@@ -366,48 +246,24 @@ export const CAT_ROSTER = [
     num: 15,
     name: '煤球',
     siteId: 'filmstudio',
-    coatTag: '乌黑玄猫 · 琥珀黄眼',
     sizeScale: 1.01,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('meiqiu'),
-    petLines: [
-      '黑亮亮的煤球躺平翻出小肉垫，大黄眼眯成缝！',
-      '摸摸这团软乎乎的小黑云，呼噜声暖进心里~',
-    ],
-    feedLines: [
-      '煤球乌黑发亮地迈步上前，飞快吃光小鱼干！',
-      '煤球吃完鱼干闪着琥珀大眼望向你，超黏人~',
-    ],
-    keepsake: {
-      id: 'ks_meiqiu',
-      name: '暖橙小枫叶',
-      icon: `assets/cats/keepsake_meiqiu.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，煤球悄无声息地溜进小院，放下了一片红得发亮的暖橙色小枫叶，陪你坐了好一会儿。',
-    },
+    shyPetLines: ['煤球闪着琥珀大眼瞅了你一眼，乖乖让你摸~', '摸摸这团软乎乎的小黑云，暖呼呼的~'],
+    petLines: ['黑亮亮的煤球大黄眼眯成缝，呼噜声暖进心里~', '煤球拿毛茸茸小脑袋轻轻顶着你的掌心！'],
+    feedLines: ['煤球飞快吃光小鱼干，琥珀大眼亮晶晶地望着你~', '煤球满足地甩着黑尾巴，变得越来越粘人~'],
   },
   {
     id: 'tangyuan',
     num: 16,
     name: '汤圆',
     siteId: 'filmstudio',
-    coatTag: '雪里拖枪 · 白身墨尾',
     sizeScale: 0.98,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('tangyuan'),
-    petLines: [
-      '雪白软糯的汤圆一摸就翻肚皮，像颗滚来滚去的大汤圆！',
-      '汤圆甩着乌黑小尾巴轻蹭你，笑得眉眼弯弯~',
-    ],
-    feedLines: [
-      '汤圆迈着优雅小步吃完小鱼干，举高黑尾巴致谢！',
-      '汤圆吃得心花怒放，轻轻喵了一声记住了你的味道~',
-    ],
-    keepsake: {
-      id: 'ks_tangyuan',
-      name: '圆润白鹅卵石',
-      icon: `assets/cats/keepsake_tangyuan.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，汤圆从影视城水池边叼回一颗圆润光滑的白鹅卵石，像极了它自己白白胖胖的模样。',
-    },
+    shyPetLines: ['软糯的汤圆眨眨眼，轻轻靠过来让你摸头~', '汤圆甩着小尾巴，安安静静享受顺毛~'],
+    petLines: ['汤圆笑得眉眼弯弯，像颗软糯糯的大汤圆！', '汤圆轻蹭着你的手背，呼噜声清甜治愈~'],
+    feedLines: ['汤圆优雅地吃完小鱼干，举高尾巴向你致谢！', '汤圆吃得心花怒放，轻轻喵了一声~'],
   },
   // Lv.9 创意实木工坊
   {
@@ -415,48 +271,24 @@ export const CAT_ROSTER = [
     num: 17,
     name: '虎子',
     siteId: 'woodshop',
-    coatTag: '中华大狸花 · M字虎纹',
     sizeScale: 1.02,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('huzi'),
-    petLines: [
-      '威风凛凛的捕鼠王虎子，在你手下乖乖露肚皮打呼噜！',
-      '虎子拿毛茸茸大脑袋使劲顶你的掌心，超信任你~',
-    ],
-    feedLines: [
-      '虎子龙行虎步走过来吃掉小鱼干，气势十足！',
-      '硬核大狸花认可你啦！吃饱后护送了你一小段~',
-    ],
-    keepsake: {
-      id: 'ks_huzi',
-      name: '完整小橡果',
-      icon: `assets/cats/keepsake_huzi.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，守木坊的虎子威风凛凛跨进院门，把一颗带小帽子的完整橡果稳稳放到你脚边。',
-    },
+    shyPetLines: ['威风的虎子稳稳坐着，大方让你摸了两下脑门~', '虎子眯着眼轻甩大尾巴，很有大哥风范~'],
+    petLines: ['虎子拿毛茸茸大脑袋使劲顶你的掌心，超信任你~', '威风凛凛的虎子在你手下乖得直打呼噜！'],
+    feedLines: ['虎子豪爽地吃掉小鱼干，朝你满意地喵了一声！', '虎子彻底认可你啦，尾巴高高扬起！'],
   },
   {
     id: 'maoqiu',
     num: 18,
     name: '毛球',
     siteId: 'woodshop',
-    coatTag: '长毛三花 · 蓬松大围脖',
     sizeScale: 1.04,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('maoqiu'),
-    petLines: [
-      '毛球原地摊成一大朵蓬松云彩，满手都是软绵绵长毛！',
-      '毛球晃着蓬松大尾巴翻肚皮撒娇，温柔得不行~',
-    ],
-    feedLines: [
-      '毛球甩着大围脖走来吃掉小鱼干，仙气又贪吃！',
-      '吃饱的毛球轻轻蹭了蹭你，蹭掉两根幸福小浮毛~',
-    ],
-    keepsake: {
-      id: 'ks_maoqiu',
-      name: '粉色毛绒小球',
-      icon: `assets/cats/keepsake_maoqiu.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，蓬松的毛球顺着风飘进小院，大方分享了自己最爱滚来滚去的粉色毛绒小球。',
-    },
+    shyPetLines: ['蓬松的毛球软绵绵的，摸上去像一朵小云彩~', '毛球轻轻歪着脑袋，温柔地享受顺毛~'],
+    petLines: ['满手都是软绵绵长毛，毛球舒服得直哼唧~', '毛球晃着蓬松大尾巴撒娇，温柔得不行~'],
+    feedLines: ['毛球欢快地吃完小鱼干，轻轻蹭了蹭你~', '吃饱的毛球朝你柔柔喵了一声，超治愈~'],
   },
   // Lv.10 半山别墅区
   {
@@ -464,48 +296,24 @@ export const CAT_ROSTER = [
     num: 19,
     name: '雪球',
     siteId: 'villa',
-    coatTag: '临清狮子 · 蓝黄异瞳',
     sizeScale: 1.02,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('xueqiu'),
-    petLines: [
-      '高贵的异瞳白猫雪球破例躺平打滚，蓝黄眼亮晶晶~',
-      '雪球像团微凉又柔软的雪花，蹭得你满手温柔~',
-    ],
-    feedLines: [
-      '雪球优雅迈步上前品尝小鱼干，显然比罐头还香！',
-      '雪球吃完后轻轻舔爪，决定常下山来你家小院做客~',
-    ],
-    keepsake: {
-      id: 'ks_xueqiu',
-      name: '干花小雏菊',
-      icon: `assets/cats/keepsake_xueqiu.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，雪球从半山花园一路走来，把一朵洁白淡雅的小雏菊轻放在了你的青石院阶上。',
-    },
+    shyPetLines: ['雪球优雅地微微低头，让你轻轻摸了摸耳朵~', '雪球像团微凉又柔软的雪花，安静讨人喜欢~'],
+    petLines: ['雪球蓝黄眼睛亮晶晶的，温柔地蹭着你掌心~', '雪球舒服地眯起眼，发出细密轻柔的呼噜声~'],
+    feedLines: ['雪球优雅地品尝完小鱼干，显然比罐头还香！', '雪球吃完后轻轻舔爪，对你露出了欢喜神色~'],
   },
   {
     id: 'yuanbao',
     num: 20,
     name: '元宝',
     siteId: 'villa',
-    coatTag: '金黄顺毛 · 眯眼招财',
     sizeScale: 1.04,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('yuanbao'),
-    petLines: [
-      '金灿灿的元宝笑成一条缝，露出暖黄圆肚皮打呼噜~',
-      '摸摸圆滚滚的招财大元宝，好运气悄悄涨起来啦！',
-    ],
-    feedLines: [
-      '元宝迈着稳重小步吃掉小鱼干，尾巴高高翘起！',
-      '元宝吃饱后满足蹭手，心里已经把你当自家人啦~',
-    ],
-    keepsake: {
-      id: 'ks_yuanbao',
-      name: '幸运旧铜钱',
-      icon: `assets/cats/keepsake_yuanbao.png${ASSET_VER}`,
-      story: '第 {day} 天{tod}，元宝眯着笑眼来敲小院门，从爪边推来一枚系着红绳的幸运旧铜钱，祝你财源滚滚。',
-    },
+    shyPetLines: ['金灿灿的元宝笑成一条缝，乖乖给你摸头~', '摸摸圆滚滚的元宝，心里暖洋洋的~'],
+    petLines: ['元宝发出浑厚温暖的呼噜声，好运气悄悄涨起来啦！', '圆滚滚的元宝拿脸颊蹭着你，满眼欢喜~'],
+    feedLines: ['元宝开心地吃完小鱼干，尾巴高高翘起！', '元宝吃饱后满足蹭手，欢喜地朝你喵了一声~'],
   },
 ];
 
@@ -515,95 +323,112 @@ export function getCatsForSite(siteId) {
   return CAT_ROSTER.filter((c) => c.siteId === siteId);
 }
 
-export function getUnlockedCatsForLevel(level = 1) {
-  const lv = Math.max(1, Number(level) || 1);
-  const unlockedSiteIds = new Set(
-    LOCATIONS.filter((l) => l.playable && (l.reqLevel || 1) <= lv).map((l) => l.id)
-  );
-  return CAT_ROSTER.filter((c) => unlockedSiteIds.has(c.siteId));
+/**
+ * Unlocks stray cats ONLY after player has experienced first recycling sale / buyer visit!
+ * Prevents showing cats on Day 1-2 when player has ¥0 and cannot buy dried fish.
+ */
+export function isCatSystemUnlocked(state) {
+  if (!state || typeof state !== 'object') return false;
+  if ((state.totalEarnedEver || 0) > 0) return true;
+  if (state.firstBuyerVisited && (state.money || 0) >= CAT_FEED_COST) return true;
+  if (state.cats?.met && Object.keys(state.cats.met).length > 0) return true;
+  return false;
 }
 
 // ============================================================================
-// Calibrated Grounded Perches Across ALL 11 Scenes (Zero Floating / Zero Clip!)
+// Calibrated Grounded Perches Across ALL 11 Scenes
+// IRON RULE: Strictly SOLID architectural ledges (walls, roofs, awnings, pillars, beams)
+// OR CLEAN OPEN GROUND (never floating, NEVER on top of garbage bags!).
+// Every map has 6..9 multi-zone spots + subtle natural horizontal jitter!
 // ============================================================================
 export const HOME_PERCHES = [
-  // Flat cream wall coping left of blue gate (paws locked to top stone ledge; safe with buyer & overflow!)
-  { id: 'home_wall_left', u: 0.455, v: 0.278, layer: 'wall', scale: 0.82, narrow: false, safeWithBuyer: true, safeWithOverflow: true },
-  // Flat right courtyard wall coping above blue trash bin (completely clear of NPC buyer & bin!)
-  { id: 'home_pillar_right', u: 0.890, v: 0.276, layer: 'wall', scale: 0.80, narrow: false, safeWithBuyer: true, safeWithOverflow: true },
-  // Center courtyard flagstones (right of woven sack, clear of NPC buyer & lifted compact overflow!)
-  { id: 'home_yard_center', u: 0.422, v: 0.446, layer: 'ground', scale: 0.96, narrow: false, safeWithBuyer: true, safeWithOverflow: true },
-  // Inside open courtyard gate flagstones (prime welcome spot; avoided when NPC buyer or compact overflow active!)
-  { id: 'home_gate_front', u: 0.665, v: 0.466, layer: 'ground', scale: 0.98, narrow: false, safeWithBuyer: false, safeWithOverflow: false },
-  // Left-front courtyard flagstones in front of cardboard stack (generous 75px gap from home_yard_center!)
-  { id: 'home_yard_left', u: 0.265, v: 0.474, layer: 'ground', scale: 0.96, narrow: false, safeWithBuyer: true, safeWithOverflow: false },
+  // Solid left cream wall coping
+  { id: 'home_wall_left', u: 0.455, v: 0.278, layer: 'wall', scale: 0.82, narrow: false, jitterX: 10, safeWithBuyer: true, safeWithOverflow: true },
+  // Solid right courtyard wall coping above blue trash bin (completely clear of NPC buyer & bin!)
+  { id: 'home_pillar_right', u: 0.890, v: 0.276, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8, safeWithBuyer: true, safeWithOverflow: true },
+  // Clean open courtyard flagstones — center (safe with buyer & lifted compact overflow!)
+  { id: 'home_yard_center', u: 0.422, v: 0.446, layer: 'ground', scale: 0.96, narrow: false, jitterX: 10, safeWithBuyer: true, safeWithOverflow: true },
+  // Clean open courtyard flagstones — inside gate (avoided when buyer or compact overflow active)
+  { id: 'home_gate_front', u: 0.665, v: 0.466, layer: 'ground', scale: 0.98, narrow: false, jitterX: 14, safeWithBuyer: false, safeWithOverflow: false },
+  // Clean open courtyard flagstones — front-left
+  { id: 'home_yard_left', u: 0.265, v: 0.474, layer: 'ground', scale: 0.96, narrow: false, jitterX: 12, safeWithBuyer: true, safeWithOverflow: false },
+  // Clean open courtyard flagstones — near house doorway step
+  { id: 'home_door_step', u: 0.140, v: 0.466, layer: 'ground', scale: 0.94, narrow: false, jitterX: 6, safeWithBuyer: true, safeWithOverflow: false },
 ];
+
+function makeGroundSpots(prefix) {
+  return [
+    { id: `${prefix}_mid_left`, kind: 'midlane', side: 'left', scale: 0.88, narrow: false, jitterX: 10 },
+    { id: `${prefix}_mid_center`, kind: 'midlane', side: 'center', scale: 0.88, narrow: false, jitterX: 28 },
+    { id: `${prefix}_mid_right`, kind: 'midlane', side: 'right', scale: 0.88, narrow: false, jitterX: 10 },
+    { id: `${prefix}_low_left`, kind: 'lower_corner', side: 'left', scale: 0.86, narrow: false, jitterX: 6 },
+    { id: `${prefix}_low_right`, kind: 'lower_corner', side: 'right', scale: 0.86, narrow: false, jitterX: 6 },
+  ];
+}
 
 export const SITE_PERCHES = {
   residential: [
-    { id: 'res_wall_mid', u: 0.50, v: 0.194, layer: 'wall', scale: 0.84, narrow: false },
-    { id: 'res_wall_right', u: 0.74, v: 0.194, layer: 'wall', scale: 0.84, narrow: false },
-    { id: 'res_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'res_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    { id: 'res_wall_left', u: 0.34, v: 0.194, layer: 'wall', scale: 0.82, narrow: false, jitterX: 10 },
+    { id: 'res_wall_mid', u: 0.52, v: 0.194, layer: 'wall', scale: 0.82, narrow: false, jitterX: 12 },
+    { id: 'res_wall_right', u: 0.74, v: 0.194, layer: 'wall', scale: 0.82, narrow: false, jitterX: 10 },
+    ...makeGroundSpots('res'),
   ],
   university: [
-    { id: 'uni_board_roof', u: 0.71, v: 0.228, layer: 'wall', scale: 0.82, narrow: false },
-    { id: 'uni_fence_left', u: 0.20, v: 0.234, layer: 'wall', scale: 0.82, narrow: false },
-    { id: 'uni_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'uni_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    { id: 'uni_fence_left', u: 0.20, v: 0.234, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8 },
+    { id: 'uni_board_left', u: 0.67, v: 0.228, layer: 'wall', scale: 0.80, narrow: false, jitterX: 6 },
+    { id: 'uni_board_right', u: 0.75, v: 0.228, layer: 'wall', scale: 0.80, narrow: false, jitterX: 6 },
+    ...makeGroundSpots('uni'),
   ],
   commercial: [
-    { id: 'com_roof_ledge', u: 0.67, v: 0.167, layer: 'wall', scale: 0.80, narrow: false },
-    { id: 'com_ac_unit', u: 0.825, v: 0.193, layer: 'wall', scale: 0.74, narrow: true },
-    { id: 'com_wall_left', u: 0.35, v: 0.162, layer: 'wall', scale: 0.78, narrow: false },
-    { id: 'com_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'com_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    { id: 'com_wall_left', u: 0.35, v: 0.162, layer: 'wall', scale: 0.78, narrow: false, jitterX: 10 },
+    { id: 'com_roof_left', u: 0.62, v: 0.167, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8 },
+    { id: 'com_roof_right', u: 0.73, v: 0.167, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8 },
+    { id: 'com_ac_unit', u: 0.825, v: 0.193, layer: 'wall', scale: 0.74, narrow: true, jitterX: 0 },
+    ...makeGroundSpots('com'),
   ],
   toyfactory: [
-    { id: 'toy_awning', u: 0.65, v: 0.184, layer: 'wall', scale: 0.80, narrow: false },
-    { id: 'toy_roof_left', u: 0.32, v: 0.162, layer: 'wall', scale: 0.78, narrow: false },
-    { id: 'toy_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'toy_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    { id: 'toy_roof_left', u: 0.32, v: 0.162, layer: 'wall', scale: 0.78, narrow: false, jitterX: 10 },
+    { id: 'toy_awning_left', u: 0.59, v: 0.184, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
+    { id: 'toy_awning_right', u: 0.73, v: 0.184, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
+    ...makeGroundSpots('toy'),
   ],
   techpark: [
-    // Grounded plaza flanks (kept inside tall-phone horizontal cover crop!) & open midlane — NO high-rise roof cats!
-    { id: 'tec_flank_left', u: 0.19, v: 0.278, layer: 'ground', scale: 0.84, narrow: false },
-    { id: 'tec_flank_right', u: 0.81, v: 0.278, layer: 'ground', scale: 0.84, narrow: false },
-    { id: 'tec_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'tec_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    // 100% CLEAN OPEN PLAZA PAVEMENT ONLY — ZERO garbage-pile spots, ZERO distant high-rise roof cats!
+    { id: 'tec_mid_left', kind: 'midlane', side: 'left', scale: 0.88, narrow: false, jitterX: 10 },
+    { id: 'tec_mid_center_l', kind: 'midlane', side: 'center_l', scale: 0.88, narrow: false, jitterX: 14 },
+    { id: 'tec_mid_center_r', kind: 'midlane', side: 'center_r', scale: 0.88, narrow: false, jitterX: 14 },
+    { id: 'tec_mid_right', kind: 'midlane', side: 'right', scale: 0.88, narrow: false, jitterX: 10 },
+    { id: 'tec_low_left', kind: 'lower_corner', side: 'left', scale: 0.86, narrow: false, jitterX: 6 },
+    { id: 'tec_low_right', kind: 'lower_corner', side: 'right', scale: 0.86, narrow: false, jitterX: 6 },
   ],
   kiln: [
-    // Locked cleanly onto the dark-grey tiled top ridge of the kiln courtyard wall!
-    { id: 'kiln_wall_left', u: 0.34, v: 0.158, layer: 'wall', scale: 0.78, narrow: false },
-    { id: 'kiln_wall_mid', u: 0.55, v: 0.158, layer: 'wall', scale: 0.78, narrow: false },
-    { id: 'kiln_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'kiln_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    { id: 'kiln_wall_left', u: 0.28, v: 0.158, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
+    { id: 'kiln_wall_mid', u: 0.44, v: 0.158, layer: 'wall', scale: 0.78, narrow: false, jitterX: 10 },
+    { id: 'kiln_wall_right', u: 0.57, v: 0.158, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
+    ...makeGroundSpots('kiln'),
   ],
   apartment: [
-    { id: 'apt_shed_left', u: 0.32, v: 0.168, layer: 'wall', scale: 0.80, narrow: false },
-    { id: 'apt_shed_right', u: 0.68, v: 0.168, layer: 'wall', scale: 0.80, narrow: false },
-    { id: 'apt_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'apt_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    { id: 'apt_shed_left', u: 0.28, v: 0.168, layer: 'wall', scale: 0.80, narrow: false, jitterX: 10 },
+    { id: 'apt_shed_mid', u: 0.50, v: 0.168, layer: 'wall', scale: 0.80, narrow: false, jitterX: 12 },
+    { id: 'apt_shed_right', u: 0.72, v: 0.168, layer: 'wall', scale: 0.80, narrow: false, jitterX: 10 },
+    ...makeGroundSpots('apt'),
   ],
   filmstudio: [
-    // Courtyard wall coping behind bush + solid horizontal brown soundstage door lintel (zero gramophone clipping!)
-    { id: 'film_wall_mid', u: 0.44, v: 0.171, layer: 'wall', scale: 0.80, narrow: false },
-    { id: 'film_door_lintel', u: 0.71, v: 0.185, layer: 'wall', scale: 0.80, narrow: false },
-    { id: 'film_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'film_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    { id: 'film_wall_mid', u: 0.44, v: 0.171, layer: 'wall', scale: 0.80, narrow: false, jitterX: 8 },
+    { id: 'film_door_left', u: 0.635, v: 0.185, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
+    { id: 'film_door_right', u: 0.775, v: 0.185, layer: 'wall', scale: 0.78, narrow: false, jitterX: 4 },
+    ...makeGroundSpots('film'),
   ],
   woodshop: [
-    // Locked cleanly onto the horizontal timber cross-beam & striped awning top (zero glass-door floating!)
-    { id: 'wood_beam_left', u: 0.29, v: 0.167, layer: 'wall', scale: 0.78, narrow: false },
-    { id: 'wood_beam_right', u: 0.65, v: 0.167, layer: 'wall', scale: 0.78, narrow: false },
-    { id: 'wood_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'wood_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    { id: 'wood_beam_left', u: 0.29, v: 0.167, layer: 'wall', scale: 0.78, narrow: false, jitterX: 10 },
+    { id: 'wood_beam_mid', u: 0.54, v: 0.167, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
+    { id: 'wood_beam_right', u: 0.68, v: 0.167, layer: 'wall', scale: 0.78, narrow: false, jitterX: 8 },
+    ...makeGroundSpots('wood'),
   ],
   villa: [
-    { id: 'vil_pillar_left', u: 0.355, v: 0.228, layer: 'wall', scale: 0.82, narrow: true },
-    { id: 'vil_pillar_right', u: 0.645, v: 0.228, layer: 'wall', scale: 0.82, narrow: true },
-    { id: 'vil_mid_left', kind: 'midlane', side: 'left', scale: 0.90, narrow: false },
-    { id: 'vil_mid_right', kind: 'midlane', side: 'right', scale: 0.90, narrow: false },
+    { id: 'vil_pillar_left', u: 0.355, v: 0.228, layer: 'wall', scale: 0.82, narrow: true, jitterX: 0 },
+    { id: 'vil_pillar_right', u: 0.645, v: 0.228, layer: 'wall', scale: 0.82, narrow: true, jitterX: 0 },
+    ...makeGroundSpots('vil'),
   ],
 };
 
@@ -637,24 +462,25 @@ export function mapJunkyardBgPoint(u, v, stageW = 414, stageH = 736) {
 
 /**
  * Resolves exact grounded (x, bottomY, heightPx) for a perch inside either 'home' or 'junkyard'.
- * Returns null if the perch is currently obstructed (e.g. narrow midlane gap on compact 16:9 T1 bag,
- * or blocked by NPC buyer / lifted overflow panel / top event strip).
+ * Returns null if currently obstructed (mathematically guarantees ZERO overlap with HUD, event strip,
+ * ground mat, bag/tricycle grid, bottom bar, NPC buyer, or lifted overflow!).
  */
-export function resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout) {
+export function resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout, jitterRatio = 0) {
   if (!perch || !catDef) return null;
   const baseH = getPoseBaseHeightPx(catDef, poseKey);
   const heightPx = Math.round(baseH * (catDef.sizeScale || 1) * (perch.scale || 1));
+  const jx = Math.round((Number(jitterRatio) || 0) * (perch.jitterX || 0));
 
   if (sceneKind === 'home') {
     const { skyPad = 0, buyerHere = false, overflowCompact = false } = layout || {};
     if (buyerHere && !perch.safeWithBuyer) return null;
     if (overflowCompact && !perch.safeWithOverflow) return null;
     const pt = mapHomeBgPoint(perch.u, perch.v, skyPad);
-    // Double-check against lifted overflow lower panel (skyPad + 336 on compact 16:9)
+    const x = Math.round(pt.x + jx);
     const maxSafeBottom = overflowCompact ? skyPad + 332 : skyPad + 372;
     if (pt.y > maxSafeBottom) return null;
-    if (pt.x < 34 || pt.x > 380) return null;
-    return { x: Math.round(pt.x), bottomY: Math.round(pt.y), heightPx, narrow: !!perch.narrow, layer: perch.layer || 'ground' };
+    if (x < 34 || x > 380) return null;
+    return { x, bottomY: Math.round(pt.y), heightPx, narrow: !!perch.narrow, layer: perch.layer || 'ground' };
   }
 
   // Scavenging scene ('junkyard')
@@ -671,47 +497,87 @@ export function resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout) {
   } = layout || {};
 
   if (perch.kind === 'midlane') {
-    // Open sunlit pavement shoulders on left & right BETWEEN the ground grid and the bag/tricycle!
-    // For T3..T6 vehicles, handlebars occupy the center while the left/right corners stay open down to dynamicBagTop - 4.
-    const shoulderCeiling = containerTier >= 3 ? Math.max(bagVisTop + 20, dynamicBagTop - 8) : bagVisTop - 2;
-    const minBottomY = groundBot + heightPx + 4;
-    const maxBottomY = shoulderCeiling - 2;
-    if (maxBottomY < minBottomY) return null; // Mathematically guarantees zero overlap with EITHER ground mat OR container!
-    const x = perch.side === 'left' ? 48 : 366;
+    // Open sunlit pavement BETWEEN the ground grid and the bag/tricycle!
+    const isCenterSpot = perch.side === 'center' || perch.side === 'center_l' || perch.side === 'center_r';
+    // Center spots must stay strictly above the handlebar / top bag rim (`bagVisTop - 4`);
+    // Left/right shoulder spots clear the cargo cage top rail cleanly (T6 pink rail rises ~34px above bagTop!).
+    const railPad = containerTier >= 6 ? 38 : containerTier >= 5 ? 24 : containerTier >= 3 ? 20 : 2;
+    const ceilingY = isCenterSpot
+      ? bagVisTop - 4
+      : containerTier >= 3
+        ? Math.max(bagVisTop + 16, dynamicBagTop - railPad)
+        : bagVisTop - 2;
+    const minBottomY = groundBot + heightPx + 5;
+    const maxBottomY = ceilingY - 2;
+    if (maxBottomY < minBottomY) return null; // Zero overlap guaranteed!
+    const baseX =
+      perch.side === 'left'
+        ? 52
+        : perch.side === 'right'
+          ? 362
+          : perch.side === 'center_l'
+            ? 148
+            : perch.side === 'center_r'
+              ? 266
+              : 207;
+    const x = Math.max(38, Math.min(stageW - 38, Math.round(baseX + jx)));
     const bottomY = Math.round((minBottomY + maxBottomY) / 2);
     return { x, bottomY, heightPx, narrow: false, layer: 'midlane' };
   }
 
-  const pt = mapJunkyardBgPoint(perch.u, perch.v, stageW, stageH);
-  // Horizontal screen margin check (accounts for horizontal cover crop on tall phones!)
-  if (pt.x < 36 || pt.x > stageW - 36) return null;
-  // Never overlap ground mat top border
-  const maxY = dynamicGroundTop - 6;
-  const clampedY = pt.y > maxY && pt.y <= maxY + 14 && perch.layer === 'ground' ? maxY : pt.y;
-  if (clampedY > maxY) return null;
-  // Never overlap top HUD / event strip
-  const minTopY = skyPad + (hasEventStrip ? 74 : 46);
-  if (clampedY - heightPx < minTopY - 8) return null;
+  if (perch.kind === 'lower_corner') {
+    // Clean sunlit pavement in bottom-left / bottom-right corners flanking curved T1 vest bag & T2 woven sack!
+    if (containerTier > 2) return null; // T3..T6 have wide square cart/tricycle frames
+    const bottomBarTop = stageH - 72; // clear above bottom [收工回家]/[翻找] bar
+    const bottomY = Math.min(bottomBarTop - 6, Math.max(groundBot + heightPx + 140, stageH - 80));
+    if (bottomY - heightPx < groundBot + 16) return null;
+    const baseX = perch.side === 'left' ? 40 : 374;
+    const x = Math.max(34, Math.min(stageW - 34, Math.round(baseX + jx)));
+    return { x, bottomY: Math.round(bottomY), heightPx, narrow: false, layer: 'ground' };
+  }
 
-  return { x: Math.round(pt.x), bottomY: Math.round(clampedY), heightPx, narrow: !!perch.narrow, layer: perch.layer || 'ground' };
+  // Solid architectural ledge (wall / roof / awning / pillar / beam)
+  const pt = mapJunkyardBgPoint(perch.u, perch.v, stageW, stageH);
+  const x = Math.round(pt.x + jx);
+  if (x < 36 || x > stageW - 36) return null;
+  const maxY = dynamicGroundTop - 6;
+  if (pt.y > maxY) return null;
+  const minTopY = skyPad + (hasEventStrip ? 74 : 46);
+  if (pt.y - heightPx < minTopY - 8) return null;
+
+  return { x, bottomY: Math.round(pt.y), heightPx, narrow: !!perch.narrow, layer: perch.layer || 'wall' };
 }
 
 // ============================================================================
-// Persistent State Schema & Sanitization (Old-Save Safe & Corrupted-Save Safe!)
+// Persistent State Schema, Legacy v1.6.7 Migration & Sanitization
 // ============================================================================
 export function createDefaultCatState() {
   return {
-    met: {},          // catId -> { metDay, feeds, pets, lastFedDay, giftsGiven, keepsakeDay, keepsakeTod }
-    dailySite: {},    // siteId -> { day, spawns: [{ catId, perchId, initPose, flip }] }
+    met: {},          // catId -> { metDay, metSiteId, affinity(0..10), feeds, pets, lastFedDay, lastPetLogDay, giftsGiven, warmGiftIds[], logs[] }
+    dailySite: {},    // siteId -> { day, spawns: [{ catId, perchId, initPose, flip, jitter }] }
     courtyard: {
       stamp: '',
-      visitors: [],   // [{ catId, perchId, initPose, flip, gift: null | { kind, itemId?, keepsakeId?, fromSiteId? } }]
+      visitors: [],   // [{ catId, perchId, initPose, flip, jitter, gift: null | { kind, itemId?, warmGiftId?, fromSiteId? } }]
     },
-    pendingGifts: [], // [{ catId, fromSiteId, earnedDay, earnedPhase }]
+    pendingGifts: [], // [{ catId, fromSiteId, earnedDay, earnedPhase, preRolledGift? }]
     feedDryStreak: 0,
     totalFeedsEver: 0,
     totalGiftsReceived: 0,
+    firstUnlockSeen: false,
   };
+}
+
+function pushCatLog(rec, entry) {
+  if (!rec) return;
+  if (!Array.isArray(rec.logs)) rec.logs = [];
+  rec.logs.unshift({
+    day: Math.max(1, Math.floor(Number(entry.day) || 1)),
+    tod: entry.tod === '清晨' || entry.tod === '傍晚' ? entry.tod : '',
+    kind: String(entry.kind || 'note'),
+    text: String(entry.text || ''),
+    icon: entry.icon ? String(entry.icon) : '',
+  });
+  if (rec.logs.length > 36) rec.logs.length = 36;
 }
 
 export function ensureCatState(state) {
@@ -724,15 +590,68 @@ export function ensureCatState(state) {
   if (!c.met || typeof c.met !== 'object' || Array.isArray(c.met)) c.met = {};
   const cleanMet = {};
   for (const [cid, rec] of Object.entries(c.met)) {
-    if (!CAT_BY_ID[cid] || !rec || typeof rec !== 'object' || Array.isArray(rec)) continue;
+    const catDef = CAT_BY_ID[cid];
+    if (!catDef || !rec || typeof rec !== 'object' || Array.isArray(rec)) continue;
+    const feeds = Math.max(0, Math.floor(Number(rec.feeds) || 0));
+    const pets = Math.max(0, Math.floor(Number(rec.pets) || 0));
+    const rawAff = rec.affinity !== undefined ? Number(rec.affinity) : feeds;
+    const affinity = Math.max(0, Math.min(CAT_MAX_AFFINITY, Number.isFinite(rawAff) ? Math.floor(rawAff) : Math.min(CAT_MAX_AFFINITY, feeds)));
+    // Drop legacy v1.6.7 passive-seen ghost entries (0 feeds, 0 pets, 0 affinity, no logs)
+    if (feeds === 0 && pets === 0 && affinity === 0 && (!Array.isArray(rec.logs) || rec.logs.length === 0)) {
+      continue;
+    }
+    const metDay = Math.max(1, Math.floor(Number(rec.metDay) || 1));
+    const metSiteId = typeof rec.metSiteId === 'string' && LOCATIONS.some((l) => l.id === rec.metSiteId) ? rec.metSiteId : catDef.siteId;
+    const warmGiftIds = Array.isArray(rec.warmGiftIds) ? rec.warmGiftIds.filter((gid) => !!WARM_GIFT_BY_ID[gid]) : [];
+    let logs = Array.isArray(rec.logs)
+      ? rec.logs
+          .filter((l) => l && typeof l.text === 'string' && l.text.trim())
+          .slice(0, 36)
+          .map((l) => ({
+            day: Math.max(1, Math.floor(Number(l.day) || metDay)),
+            tod: l.tod === '清晨' || l.tod === '傍晚' ? l.tod : '',
+            kind: String(l.kind || 'note'),
+            text: l.text.trim(),
+            icon: typeof l.icon === 'string' ? l.icon : '',
+          }))
+      : [];
+
+    // Seamless migration from v1.6.7 saves that had no chronicle logs yet!
+    if (logs.length === 0) {
+      const locName = LOCATIONS.find((l) => l.id === metSiteId)?.name || '街区';
+      logs.push({
+        day: metDay,
+        tod: '',
+        kind: 'meet',
+        text: `在${locName}第一次遇见了${catDef.name}。`,
+        icon: '',
+      });
+      if (rec.keepsakeDay > 0) {
+        const legacyGift = WARM_GIFT_BY_ID[`ks_${cid}`] || CAT_WARM_GIFTS[0];
+        if (legacyGift && !warmGiftIds.includes(legacyGift.id)) warmGiftIds.push(legacyGift.id);
+        if (legacyGift) {
+          logs.unshift({
+            day: Math.max(1, Math.floor(Number(rec.keepsakeDay) || metDay)),
+            tod: rec.keepsakeTod === '清晨' || rec.keepsakeTod === '傍晚' ? rec.keepsakeTod : '傍晚',
+            kind: 'gift_warm',
+            text: legacyGift.story.replace('{cat}', catDef.name),
+            icon: legacyGift.icon,
+          });
+        }
+      }
+    }
+
     cleanMet[cid] = {
-      metDay: Math.max(1, Math.floor(Number(rec.metDay) || 1)),
-      feeds: Math.max(0, Math.floor(Number(rec.feeds) || 0)),
+      metDay,
+      metSiteId,
+      affinity,
+      feeds,
       pets: Math.max(0, Math.floor(Number(rec.pets) || 0)),
       lastFedDay: Math.max(0, Math.floor(Number(rec.lastFedDay) || 0)),
+      lastPetLogDay: Math.max(0, Math.floor(Number(rec.lastPetLogDay) || 0)),
       giftsGiven: Math.max(0, Math.floor(Number(rec.giftsGiven) || 0)),
-      keepsakeDay: rec.keepsakeDay ? Math.max(1, Math.floor(Number(rec.keepsakeDay) || 1)) : 0,
-      keepsakeTod: rec.keepsakeTod === '清晨' || rec.keepsakeTod === '傍晚' ? rec.keepsakeTod : '',
+      warmGiftIds,
+      logs,
     };
   }
   c.met = cleanMet;
@@ -750,6 +669,7 @@ export function ensureCatState(state) {
   c.feedDryStreak = Number.isFinite(Number(c.feedDryStreak)) && Number(c.feedDryStreak) >= 0 ? Math.min(20, Math.floor(Number(c.feedDryStreak))) : 0;
   c.totalFeedsEver = Number.isFinite(Number(c.totalFeedsEver)) && Number(c.totalFeedsEver) >= 0 ? Math.floor(Number(c.totalFeedsEver)) : 0;
   c.totalGiftsReceived = Number.isFinite(Number(c.totalGiftsReceived)) && Number(c.totalGiftsReceived) >= 0 ? Math.floor(Number(c.totalGiftsReceived)) : 0;
+  c.firstUnlockSeen = !!c.firstUnlockSeen;
   return c;
 }
 
@@ -759,20 +679,21 @@ function pickRandom(arr, rng = Math.random) {
 }
 
 function pickInitialPoseForPerch(perch, rng = Math.random) {
-  // All 4 poses can appear naturally on wide ground/midlane; narrow stone pillars prefer sit/idle2
-  const pool = perch?.narrow
-    ? ['sit', 'sit', 'idle2', 'idle2']
-    : perch?.layer === 'wall'
-      ? ['sit', 'idle2', 'walk', 'sit', 'idle2']
-      : ['sit', 'idle2', 'walk', 'belly'];
-  return pickRandom(pool, rng) || 'sit';
+  // NEVER spawn belly-up on any wall/roof/awning/pillar! Belly is strictly earned on open ground!
+  if (perch?.narrow || perch?.layer === 'wall') {
+    return pickRandom(['sit', 'sit', 'idle2', 'idle2'], rng) || 'sit';
+  }
+  return pickRandom(['sit', 'sit', 'idle2', 'walk'], rng) || 'sit';
 }
 
 // ============================================================================
-// Scavenging Site Daily Spawn (Rolled ONCE per Day+Site — Zero Map-Switch Farming!)
+// Scavenging Site Daily Spawn (Unlocked ONLY after first buyer visit/income!)
+// Rolled ONCE per Day+Site — multi-zone random placement, ZERO map-switch farming!
 // ============================================================================
 export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.random) {
   const cs = ensureCatState(state);
+  if (!isCatSystemUnlocked(state)) return [];
+
   const day = state.day || 1;
   const cached = cs.dailySite[siteId];
   if (cached && cached.day === day && Array.isArray(cached.spawns)) {
@@ -786,11 +707,11 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
     return [];
   }
 
-  // Low-frequency warm encounter: Day 1 at residential guarantees 1 cat (小满 or 大福!) for delightful discovery.
-  // Normal days: ~68% 1 cat, ~18% both 2 cats, ~14% quiet day without cats.
+  // First scavenging trip after cats unlock guarantees 1 welcoming cat encounter!
   let count = 0;
-  if (day === 1 && siteId === 'residential') {
+  if (!cs.firstUnlockSeen && Object.keys(cs.met).length === 0) {
     count = 1;
+    cs.firstUnlockSeen = true;
   } else {
     const r = rng();
     if (r < 0.14) count = 0;
@@ -798,26 +719,45 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
     else count = Math.min(2, residents.length);
   }
 
-  // Filter perches that fit current layout (fallback to all non-midlane perches if layout omitted)
   const validPerches = layout
-    ? perches.filter((p) => resolvePerchLayout('junkyard', p, residents[0], 'sit', layout) !== null)
-    : perches.filter((p) => p.kind !== 'midlane');
-  const usablePerches = validPerches.length > 0 ? validPerches : perches.filter((p) => p.kind !== 'midlane');
+    ? perches.filter((p) => resolvePerchLayout('junkyard', p, residents[0], 'sit', layout, 0) !== null)
+    : perches;
+  const usablePerches = validPerches.length > 0 ? validPerches : perches;
 
   const shuffledCats = [...residents].sort(() => rng() - 0.5).slice(0, count);
   const usedPerches = new Set();
+  const chosenPts = [];
+  const approxPerchPt = (p) => {
+    if (layout) {
+      const b = resolvePerchLayout('junkyard', p, residents[0], 'sit', layout, 0);
+      if (b) return { x: b.x, y: b.bottomY };
+    }
+    if (p.kind === 'midlane') {
+      const x = p.side === 'left' ? 52 : p.side === 'right' ? 362 : p.side === 'center_l' ? 148 : p.side === 'center_r' ? 266 : 207;
+      return { x, y: 400 };
+    }
+    if (p.kind === 'lower_corner') return { x: p.side === 'left' ? 40 : 374, y: 656 };
+    return mapJunkyardBgPoint(p.u, p.v, 414, 736);
+  };
   const spawns = [];
 
   for (const cat of shuffledCats) {
-    const avail = usablePerches.filter((p) => !usedPerches.has(p.id));
+    let avail = usablePerches.filter((p) => {
+      if (usedPerches.has(p.id)) return false;
+      const pt = approxPerchPt(p);
+      return chosenPts.every((o) => Math.hypot(o.x - pt.x, o.y - pt.y) >= 76);
+    });
+    if (!avail.length) avail = usablePerches.filter((p) => !usedPerches.has(p.id));
     if (!avail.length) break;
     const p = pickRandom(avail, rng);
     usedPerches.add(p.id);
+    chosenPts.push(approxPerchPt(p));
     spawns.push({
       catId: cat.id,
       perchId: p.id,
       initPose: pickInitialPoseForPerch(p, rng),
-      flip: rng() < 0.42,
+      flip: rng() < 0.45,
+      jitter: Number(((rng() * 2 - 1) * 0.85).toFixed(2)),
     });
   }
 
@@ -826,37 +766,57 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
 }
 
 // ============================================================================
-// Home Courtyard Visitors & Delayed Cat-Gratitude Gift Delivery
+// Home Courtyard Visitors & Delayed Gratitude Delivery
+// STRICT RULE: ONLY familiar cats (met AND affinity >= 3) EVER visit your Home Courtyard!
 // ============================================================================
+export function getFamiliarCourtyardCats(state) {
+  const cs = ensureCatState(state);
+  return CAT_ROSTER.filter((c) => {
+    const rec = cs.met[c.id];
+    return !!(rec && (rec.affinity || 0) >= CAT_COURTYARD_MIN_AFFINITY);
+  });
+}
+
 function buildGratitudeGiftForCat(state, catId, fromSiteId, rng = Math.random) {
   const cs = ensureCatState(state);
   const rec = cs.met[catId] || {};
   const catDef = CAT_BY_ID[catId];
   const lv = Math.max(1, state.level || 1);
+  const aff = rec.affinity || 0;
 
-  // If this cat hasn't gifted its unique non-sellable keepsake yet:
-  // 40% on 1st gratitude delivery, 100% guaranteed on 2nd gratitude delivery!
-  if (catDef?.keepsake && !rec.keepsakeDay) {
-    const giftsAlready = rec.giftsGiven || 0;
-    if (giftsAlready >= 1 || rng() < 0.40) {
-      return {
-        kind: 'keepsake',
-        keepsakeId: catDef.keepsake.id,
-        fromSiteId: fromSiteId || catDef.siteId,
-      };
+  // Decoupled cozy warm keepsake roll (~32% when affinity >= 4, ~22% on first delivery at 3)
+  // ANY cat can bring ANY cozy warm keepsake from the shared pool!
+  const warmChance = aff >= 6 ? 0.34 : aff >= 4 ? 0.28 : 0.22;
+  if (rng() < warmChance) {
+    const sentByThisCat = new Set(rec.warmGiftIds || []);
+    const allOwnedEver = new Set();
+    for (const r of Object.values(cs.met)) {
+      (r.warmGiftIds || []).forEach((gid) => allOwnedEver.add(gid));
     }
+    // Prefer fresh keepsakes not yet seen anywhere, then ones this cat hasn't sent yet, then full pool
+    const freshGlobal = CAT_WARM_GIFTS.filter((g) => !allOwnedEver.has(g.id));
+    const freshForCat = CAT_WARM_GIFTS.filter((g) => !sentByThisCat.has(g.id));
+    const pool = freshGlobal.length > 0 ? freshGlobal : freshForCat.length > 0 ? freshForCat : CAT_WARM_GIFTS;
+    const pickedGift = pickRandom(pool, rng) || CAT_WARM_GIFTS[0];
+    return {
+      kind: 'keepsake',
+      warmGiftId: pickedGift.id,
+      fromSiteId: fromSiteId || catDef?.siteId || 'residential',
+    };
   }
 
-  // Practical high-value reward (~60% Scratch Card, ~40% Mystery Box, tier matched to player level!)
+  // Practical high-value reward (~60% Scratch Card, ~40% Mystery Box; higher affinity gently boosts tier!)
+  const tierBoost = aff >= 10 ? 2 : aff >= 6 ? 1 : 0;
+  const effLv = lv + tierBoost;
   if (rng() < 0.60) {
-    const itemId = lv >= 7 ? 'scratch_t3' : lv >= 3 ? 'scratch_t2' : 'scratch_t1';
+    const itemId = effLv >= 7 ? 'scratch_t3' : effLv >= 3 ? 'scratch_t2' : 'scratch_t1';
     return {
       kind: 'scratch',
       itemId,
       fromSiteId: fromSiteId || catDef?.siteId || 'residential',
     };
   }
-  const itemId = lv >= 8 ? 'mystery_t3' : lv >= 4 ? 'mystery_t2' : 'mystery_t1';
+  const itemId = effLv >= 8 ? 'mystery_t3' : effLv >= 4 ? 'mystery_t2' : 'mystery_t1';
   return {
     kind: 'box',
     itemId,
@@ -864,10 +824,6 @@ function buildGratitudeGiftForCat(state, catId, fromSiteId, rng = Math.random) {
   };
 }
 
-/**
- * Preserves any unclaimed gratitude gifts from current courtyard visitors back into pendingGifts
- * before rolling a new courtyard phase (e.g. sleeping to next morning), so gifts are NEVER lost!
- */
 export function preserveUnclaimedCourtyardGifts(state) {
   const cs = ensureCatState(state);
   const existing = cs.courtyard?.visitors || [];
@@ -888,15 +844,20 @@ export function preserveUnclaimedCourtyardGifts(state) {
   cs.pendingGifts = cs.pendingGifts.slice(0, 4);
 }
 
-/**
- * Refreshes Home Courtyard visitors for the current `(day, phase)`.
- * Called cleanly on `settleReturnHome` (evening arrival), `advanceToNextDay` (morning), and lazy first boot.
- */
 export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact = false, forceRefresh = false } = {}, rng = Math.random) {
   const cs = ensureCatState(state);
   const stamp = `${state.day || 1}_${state.phase || 'morning'}`;
+  if (!isCatSystemUnlocked(state)) {
+    cs.courtyard = { stamp, visitors: [] };
+    return [];
+  }
   if (!forceRefresh && cs.courtyard.stamp === stamp) {
-    return cs.courtyard.visitors;
+    // Also filter out any stale visitor from old saves that somehow wasn't familiar yet (unless carrying a preserved gift)
+    return cs.courtyard.visitors.filter((v) => {
+      if (v.gift) return true;
+      const rec = cs.met[v.catId];
+      return !!(rec && (rec.affinity || 0) >= CAT_COURTYARD_MIN_AFFINITY);
+    });
   }
 
   if (forceRefresh) {
@@ -914,12 +875,11 @@ export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact 
   const usedCatIds = new Set();
   const usedPerchIds = new Set();
 
-  // 1. Priority: Deliver 1 queued gratitude gift whose feeding happened BEFORE this courtyard arrival!
+  // 1. Priority: Deliver 1 queued gratitude gift from a familiar cat!
   const eligibleIdx = cs.pendingGifts.findIndex((pg) => {
     if (!pg || !CAT_BY_ID[pg.catId]) return false;
     if (pg.earnedPhase === 'preserved') return true;
     if ((pg.earnedDay || 0) < (state.day || 1)) return true;
-    // Fed during outing -> arrives immediately upon evening return home!
     if (pg.earnedDay === state.day && pg.earnedPhase === 'outing' && state.phase === 'evening') return true;
     return false;
   });
@@ -927,10 +887,8 @@ export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact 
   if (eligibleIdx >= 0) {
     const [pg] = cs.pendingGifts.splice(eligibleIdx, 1);
     const gift = pg.preRolledGift || buildGratitudeGiftForCat(state, pg.catId, pg.fromSiteId, rng);
-    // Prefer open courtyard flagstones (gate front or yard center) for gift delivery!
-    const prefIds = ['home_gate_front', 'home_yard_center', 'home_yard_left', 'home_wall_left', 'home_pillar_right'];
-    const perch =
-      prefIds.map((id) => poolPerches.find((p) => p.id === id)).find(Boolean) || poolPerches[0];
+    const prefIds = ['home_gate_front', 'home_yard_center', 'home_yard_left', 'home_door_step', 'home_wall_left', 'home_pillar_right'];
+    const perch = prefIds.map((id) => poolPerches.find((p) => p.id === id)).find(Boolean) || poolPerches[0];
     if (perch) {
       usedCatIds.add(pg.catId);
       usedPerchIds.add(perch.id);
@@ -939,33 +897,40 @@ export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact 
         perchId: perch.id,
         initPose: 'sit',
         flip: false,
+        jitter: 0,
         gift,
       });
     }
   }
 
-  // 2. Casual visiting cat from ALL currently unlocked sites (zero spoilers for locked maps!)
-  // Cats fed >= 2 times get 2.5x higher chance to come sunbathe on your courtyard wall!
-  const unlocked = getUnlockedCatsForLevel(state.level || 1).filter((c) => !usedCatIds.has(c.id));
-  const wantCasual = visitors.length === 0 ? (rng() < 0.72 ? 1 : 0) : rng() < 0.45 ? 1 : 0;
+  // 2. Casual visiting cat: STRICTLY from familiar cats (met AND affinity >= 3)!
+  const familiarCats = getFamiliarCourtyardCats(state).filter((c) => !usedCatIds.has(c.id));
+  const wantCasual = visitors.length === 0 ? (rng() < 0.78 ? 1 : 0) : rng() < 0.48 ? 1 : 0;
 
-  if (wantCasual > 0 && unlocked.length > 0) {
-    const availPerches = poolPerches.filter((p) => !usedPerchIds.has(p.id));
+  if (wantCasual > 0 && familiarCats.length > 0) {
+    const chosenHomePts = visitors
+      .map((v) => HOME_PERCHES.find((hp) => hp.id === v.perchId))
+      .filter(Boolean)
+      .map((hp) => mapHomeBgPoint(hp.u, hp.v, 0));
+    let availPerches = poolPerches.filter((p) => {
+      if (usedPerchIds.has(p.id)) return false;
+      const pt = mapHomeBgPoint(p.u, p.v, 0);
+      return chosenHomePts.every((o) => Math.hypot(o.x - pt.x, o.y - pt.y) >= 76);
+    });
+    if (!availPerches.length) availPerches = poolPerches.filter((p) => !usedPerchIds.has(p.id));
     if (availPerches.length > 0) {
-      const weights = unlocked.map((c) => {
-        const rec = cs.met[c.id];
-        if (!rec) return 1.0;
-        if (rec.feeds >= 3) return 2.8;
-        if (rec.feeds >= 1) return 1.8;
-        return 1.25;
+      // Higher affinity cats drop by to sunbathe more often!
+      const weights = familiarCats.map((c) => {
+        const aff = cs.met[c.id]?.affinity || 3;
+        return 1 + (aff - 2) * 0.25;
       });
       const sumW = weights.reduce((a, b) => a + b, 0);
       let roll = rng() * sumW;
-      let picked = unlocked[0];
-      for (let i = 0; i < unlocked.length; i++) {
+      let picked = familiarCats[0];
+      for (let i = 0; i < familiarCats.length; i++) {
         roll -= weights[i];
         if (roll <= 0) {
-          picked = unlocked[i];
+          picked = familiarCats[i];
           break;
         }
       }
@@ -977,6 +942,7 @@ export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact 
         perchId: p.id,
         initPose: pickInitialPoseForPerch(p, rng),
         flip: rng() < 0.45,
+        jitter: Number(((rng() * 2 - 1) * 0.75).toFixed(2)),
         gift: null,
       });
     }
@@ -987,35 +953,94 @@ export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact 
 }
 
 // ============================================================================
-// Interactions: Free Petting (摸摸头 -> 翻肚皮), Fixed ¥1 Feeding (喂小鱼干 -> 站起+爱心), Claim Gift
+// Interactions:
+// - Petting (摸摸头): FREE, 0 affinity (Option B), counts as "meeting" on 1st interaction, logs once/day!
+// - Feeding (喂小鱼干): FIXED ¥1, +1 affinity (cap 10), max 1/day/cat, unlocks courtyard & gratitude at >=3!
+// - Claim Gift: Records real gift + icon + date into that cat's 《深宫曲》-style 相伴记事!
 // ============================================================================
-function touchMetRecord(state, catId) {
+function getPlaceLabel(siteId) {
+  if (siteId === 'home') return '自家小院';
+  return LOCATIONS.find((l) => l.id === siteId)?.name || '街区';
+}
+
+function touchMetRecord(state, catId, siteId = null, via = 'pet') {
   const cs = ensureCatState(state);
+  const catDef = CAT_BY_ID[catId];
   let rec = cs.met[catId];
   let isNewMet = false;
   if (!rec) {
     isNewMet = true;
+    const metSite = siteId && siteId !== 'home' ? siteId : catDef?.siteId || 'residential';
     rec = {
       metDay: state.day || 1,
+      metSiteId: metSite,
+      affinity: 0,
       feeds: 0,
       pets: 0,
       lastFedDay: 0,
+      lastPetLogDay: 0,
       giftsGiven: 0,
-      keepsakeDay: 0,
-      keepsakeTod: '',
+      warmGiftIds: [],
+      logs: [],
     };
+    const placeName = getPlaceLabel(siteId || metSite);
+    pushCatLog(rec, {
+      day: state.day || 1,
+      kind: 'meet',
+      text:
+        via === 'feed'
+          ? `在${placeName}第一次遇见了${catDef.name}，分享了第一条小鱼干。`
+          : `在${placeName}第一次遇见了${catDef.name}，轻轻摸了摸它的头。`,
+    });
     cs.met[catId] = rec;
   }
   return { rec, isNewMet };
 }
 
-export function petCatInState(state, catId, rng = Math.random) {
+export function isCatMet(state, catId) {
+  const cs = ensureCatState(state);
+  return !!cs.met[catId];
+}
+
+export function getCatAffinity(state, catId) {
+  const cs = ensureCatState(state);
+  return cs.met[catId]?.affinity || 0;
+}
+
+export function petCatInState(state, catId, siteId = null, rng = Math.random) {
   const catDef = CAT_BY_ID[catId];
   if (!catDef) return { ok: false };
-  const { rec, isNewMet } = touchMetRecord(state, catId);
+  const curDay = state.day || 1;
+  const { rec, isNewMet } = touchMetRecord(state, catId, siteId, 'pet');
   rec.pets = (rec.pets || 0) + 1;
-  const line = pickRandom(catDef.petLines, rng) || `${catDef.name}开心地翻出肚皮打呼噜~`;
-  return { ok: true, isNewMet, line, cat: catDef };
+
+  // Log petting at most once per day (skip if just logged 'meet' via pet on this exact click!)
+  if (!isNewMet && rec.lastPetLogDay !== curDay) {
+    rec.lastPetLogDay = curDay;
+    const placeName = getPlaceLabel(siteId || catDef.siteId);
+    const aff = rec.affinity || 0;
+    const logText =
+      aff >= 6
+        ? `在${placeName}摸了摸${catDef.name}的头，它舒服得直往你掌心蹭。`
+        : aff >= 3
+          ? `在${placeName}摸了摸${catDef.name}的头，它眯起眼睛发出轻柔的呼噜声。`
+          : `在${placeName}轻轻摸了摸${catDef.name}，它友好地晃了晃尾巴。`;
+    pushCatLog(rec, { day: curDay, kind: 'pet', text: logText });
+  } else if (isNewMet) {
+    rec.lastPetLogDay = curDay;
+  }
+
+  const isFamiliar = (rec.affinity || 0) >= CAT_COURTYARD_MIN_AFFINITY;
+  const pool = isFamiliar ? catDef.petLines : catDef.shyPetLines || catDef.petLines;
+  const line = pickRandom(pool, rng) || `${catDef.name}开心地发出呼噜声~`;
+  return {
+    ok: true,
+    isNewMet,
+    affinity: rec.affinity || 0,
+    isFamiliar,
+    line,
+    cat: catDef,
+  };
 }
 
 export function canFeedCatToday(state, catId) {
@@ -1039,35 +1064,77 @@ export function feedCatInState(state, catId, fromSiteId = null, rng = Math.rando
   }
 
   state.money = Math.max(0, Math.round(((curMoney - CAT_FEED_COST) + 1e-9) * 10) / 10);
-  const { rec, isNewMet } = touchMetRecord(state, catId);
+  const { rec, isNewMet } = touchMetRecord(state, catId, fromSiteId, 'feed');
+  const prevAff = rec.affinity || 0;
+  const nextAff = Math.min(CAT_MAX_AFFINITY, prevAff + 1);
+  const gainedAffinity = nextAff > prevAff;
+  rec.affinity = nextAff;
   rec.feeds = (rec.feeds || 0) + 1;
   rec.lastFedDay = curDay;
   cs.totalFeedsEver = (cs.totalFeedsEver || 0) + 1;
 
-  // Roll gratitude gift delivery (queued for courtyard visit — NEVER interrupts scavenging!)
-  // 100% guaranteed on very first feed ever, else 45% base chance + 100% implicit 3-feed pity!
-  const alreadyQueuedForCat = cs.pendingGifts.some((pg) => pg.catId === catId);
-  const hitGratitude =
-    !alreadyQueuedForCat &&
-    cs.pendingGifts.length < 2 &&
-    (cs.totalFeedsEver === 1 || cs.feedDryStreak >= 2 || rng() < 0.45);
+  const placeName = getPlaceLabel(fromSiteId || catDef.siteId);
+  const justBecameFamiliar = prevAff < CAT_COURTYARD_MIN_AFFINITY && nextAff >= CAT_COURTYARD_MIN_AFFINITY;
+  const justHitMax = prevAff < CAT_MAX_AFFINITY && nextAff >= CAT_MAX_AFFINITY;
 
-  if (hitGratitude) {
-    cs.feedDryStreak = 0;
-    cs.pendingGifts.push({
-      catId,
-      fromSiteId: fromSiteId || catDef.siteId,
-      earnedDay: curDay,
-      earnedPhase: state.phase || 'outing',
-    });
-  } else {
-    cs.feedDryStreak = (cs.feedDryStreak || 0) + 1;
+  // Write heartfelt chronicle log!
+  if (!isNewMet) {
+    if (justBecameFamiliar) {
+      pushCatLog(rec, {
+        day: curDay,
+        kind: 'familiar',
+        text: `在${placeName}喂了小鱼干，${catDef.name}跟你熟络起来，记住了你家小院的方向。`,
+      });
+    } else if (justHitMax) {
+      pushCatLog(rec, {
+        day: curDay,
+        kind: 'feed',
+        text: `在${placeName}喂了小鱼干，${catDef.name}早已把你当成最信赖的朋友，满眼都是欢喜。`,
+      });
+    } else {
+      pushCatLog(rec, {
+        day: curDay,
+        kind: 'feed',
+        text: `在${placeName}给${catDef.name}喂了小鱼干，它开心地摇着尾巴蹭了蹭你。`,
+      });
+    }
   }
 
-  const line = pickRandom(catDef.feedLines, rng) || `${catDef.name}吃得真香！它蹭了蹭你，记住了你的味道~`;
+  // Gratitude gift roll: ONLY when this cat is familiar (affinity >= 3)!
+  // 100% guaranteed on the exact feed that reaches 3/10 (first courtyard gift visit!),
+  // then scales gently with affinity (42% at 3..5, 52% at 6..9, 65% at 10) + 3-feed pity!
+  let hitGratitude = false;
+  if (nextAff >= CAT_COURTYARD_MIN_AFFINITY) {
+    const alreadyQueuedForCat = cs.pendingGifts.some((pg) => pg.catId === catId);
+    const giftChance = nextAff >= 10 ? 0.65 : nextAff >= 6 ? 0.52 : 0.42;
+    hitGratitude =
+      !alreadyQueuedForCat &&
+      cs.pendingGifts.length < 2 &&
+      (justBecameFamiliar || cs.feedDryStreak >= 2 || rng() < giftChance);
+
+    if (hitGratitude) {
+      cs.feedDryStreak = 0;
+      cs.pendingGifts.push({
+        catId,
+        fromSiteId: fromSiteId || catDef.siteId,
+        earnedDay: curDay,
+        earnedPhase: state.phase || 'outing',
+      });
+    } else {
+      cs.feedDryStreak = (cs.feedDryStreak || 0) + 1;
+    }
+  }
+
+  const line = justBecameFamiliar
+    ? `${catDef.name}跟你熟络起来啦，悄悄记住了你家小院的方向~`
+    : pickRandom(catDef.feedLines, rng) || `${catDef.name}开心地吃掉小鱼干，朝你轻喵了一声~`;
+
   return {
     ok: true,
     isNewMet,
+    affinity: nextAff,
+    gainedAffinity,
+    justBecameFamiliar,
     queuedGratitude: hitGratitude,
     line,
     cat: catDef,
@@ -1083,24 +1150,31 @@ export function claimCourtyardCatGift(state, catId, pushStorageFn) {
   const gift = visitor.gift;
   visitor.gift = null; // Idempotent clear!
 
-  const { rec } = touchMetRecord(state, catId);
+  const { rec } = touchMetRecord(state, catId, 'home', 'feed');
   rec.giftsGiven = (rec.giftsGiven || 0) + 1;
   cs.totalGiftsReceived = (cs.totalGiftsReceived || 0) + 1;
+  const curDay = state.day || 1;
+  const tod = state.phase === 'evening' ? '傍晚' : '清晨';
 
   if (gift.kind === 'keepsake') {
-    const tod = state.phase === 'evening' ? '傍晚' : '清晨';
-    if (!rec.keepsakeDay) {
-      rec.keepsakeDay = state.day || 1;
-      rec.keepsakeTod = tod;
+    const warmGift = WARM_GIFT_BY_ID[gift.warmGiftId] || WARM_GIFT_BY_ID[gift.keepsakeId] || CAT_WARM_GIFTS[0];
+    if (!Array.isArray(rec.warmGiftIds)) rec.warmGiftIds = [];
+    if (warmGift && !rec.warmGiftIds.includes(warmGift.id)) {
+      rec.warmGiftIds.push(warmGift.id);
     }
-    const story = (catDef?.keepsake?.story || '')
-      .replace('{day}', String(rec.keepsakeDay))
-      .replace('{tod}', rec.keepsakeTod || tod);
+    const story = (warmGift?.story || '{cat}给你叼来了一份暖心小物。').replace('{cat}', catDef.name);
+    pushCatLog(rec, {
+      day: curDay,
+      tod,
+      kind: 'gift_warm',
+      text: story,
+      icon: warmGift?.icon || '',
+    });
     return {
       ok: true,
       kind: 'keepsake',
       cat: catDef,
-      keepsake: catDef?.keepsake,
+      keepsake: warmGift,
       story,
     };
   }
@@ -1112,6 +1186,13 @@ export function claimCourtyardCatGift(state, catId, pushStorageFn) {
     if (itemDef.isMysteryBox) state.everSeenBox = true;
     pushStorageFn(state, gift.itemId, 1, true);
   }
+  pushCatLog(rec, {
+    day: curDay,
+    tod,
+    kind: 'gift_item',
+    text: `${catDef.name}特意跑来小院，给你叼来了一份「${itemDef?.name || '神秘小礼'}」，歪着头等你收下。`,
+    icon: itemDef?.sprite3d || '',
+  });
   return {
     ok: true,
     kind: gift.kind,
@@ -1124,18 +1205,12 @@ export function claimCourtyardCatGift(state, catId, pushStorageFn) {
 export function getCatDiarySummary(state) {
   const cs = ensureCatState(state);
   let metCount = 0;
-  let keepsakeCount = 0;
   for (const cat of CAT_ROSTER) {
-    const rec = cs.met[cat.id];
-    if (rec) {
-      metCount += 1;
-      if (rec.keepsakeDay > 0) keepsakeCount += 1;
-    }
+    if (cs.met[cat.id]) metCount += 1;
   }
   return {
     totalCats: CAT_ROSTER.length,
     metCount,
-    keepsakeCount,
   };
 }
 
@@ -1143,7 +1218,9 @@ export function getAllCatAssetUrls() {
   const urls = [];
   for (const cat of CAT_ROSTER) {
     urls.push(cat.sprites.sit, cat.sprites.idle2, cat.sprites.walk, cat.sprites.belly);
-    if (cat.keepsake?.icon) urls.push(cat.keepsake.icon);
+  }
+  for (const g of CAT_WARM_GIFTS) {
+    urls.push(g.icon);
   }
   return urls;
 }
