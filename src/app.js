@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=172';
+} from './core/gameConfig.js?v=173';
 import {
   CAT_FEED_COST,
   CAT_MAX_AFFINITY,
@@ -37,7 +37,12 @@ import {
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=172';
+} from './core/catSystem.js?v=173';
+import {
+  mountLivingCatCanvas,
+  triggerCatLivingReaction,
+  clearAllCatAnimReactions,
+} from './core/catAnimator.js?v=173';
 import {
   createDefaultStats,
   nextUid,
@@ -83,8 +88,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=172';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=172';
+} from './core/gameEngine.js?v=173';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=173';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -7990,6 +7995,7 @@ function dismissActiveCatPopover() {
 
 function clearAllCatTransientUi() {
   ui.activeCatId = null;
+  clearAllCatAnimReactions();
   Object.values(ui.catPoseOverrides || {}).forEach((o) => {
     if (o?.timerId) clearTimeout(o.timerId);
   });
@@ -8014,11 +8020,11 @@ function triggerCatPoseOverride(catId, pose, animKind, durationMs = 2800) {
         const idlePose = wrap.dataset.idlePose || 'sit';
         const idleH = Number(wrap.dataset.idleHeight || 54);
         const idleFlip = wrap.dataset.idleFlip === '1';
-        const img = wrap.querySelector('.scene-cat-img');
-        if (img) {
-          img.src = catDef.sprites[idlePose] || catDef.sprites.sit;
-          img.style.height = `${idleH}px`;
-          img.classList.toggle('is-flipped', idleFlip);
+        const fallbackImg = wrap.querySelector('.scene-cat-fallback-img');
+        if (fallbackImg) {
+          fallbackImg.src = catDef.sprites[idlePose] || catDef.sprites.sit;
+          fallbackImg.style.height = `${idleH}px`;
+          fallbackImg.classList.toggle('is-flipped', idleFlip);
         }
         wrap.dataset.curHeight = String(idleH);
         wrap.classList.remove('anim-cat-nuzzle', 'anim-cat-belly-soft', 'anim-cat-feed', 'pose-belly', 'pose-walk', 'pose-sit', 'pose-idle2');
@@ -8138,7 +8144,7 @@ function spawnCatFloatParticles(wrapEl, kind = 'pet', affGainTone = '') {
   const layer = wrapEl?.closest('.screen-layer');
   if (!layer || !wrapEl) return;
   const cx = Number(wrapEl.dataset.cx || 207);
-  const baseY = Number(wrapEl.dataset.bottomY || 240) - Number(wrapEl.dataset.curHeight || 52) * 0.78;
+  const baseY = Number(wrapEl.dataset.bottomY || 240) - Number(wrapEl.dataset.curHeight || 42) - 4;
   const count = kind === 'feed' ? 3 : 2;
   for (let i = 0; i < count; i++) {
     const p = document.createElement('div');
@@ -8169,11 +8175,11 @@ function applyInPlaceCatPose(wrapEl, catDef, poseKey, animClass, perch, sceneKin
   const nextH = box ? box.heightPx : Number(wrapEl.dataset.idleHeight || 52);
   const cx = Number(wrapEl.dataset.cx || 207);
   const shouldFlip = poseKey === 'walk' ? cx > 220 : wrapEl.dataset.idleFlip === '1';
-  const img = wrapEl.querySelector('.scene-cat-img');
-  if (img) {
-    img.src = catDef.sprites[poseKey] || catDef.sprites.sit;
-    img.style.height = `${nextH}px`;
-    img.classList.toggle('is-flipped', shouldFlip);
+  const fallbackImg = wrapEl.querySelector('.scene-cat-fallback-img');
+  if (fallbackImg) {
+    fallbackImg.src = catDef.sprites[poseKey] || catDef.sprites.sit;
+    fallbackImg.style.height = `${nextH}px`;
+    fallbackImg.classList.toggle('is-flipped', shouldFlip);
   }
   wrapEl.dataset.curHeight = String(nextH);
   wrapEl.classList.remove('anim-cat-nuzzle', 'anim-cat-belly-soft', 'anim-cat-feed', 'pose-sit', 'pose-idle2', 'pose-walk', 'pose-belly');
@@ -8277,13 +8283,16 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
     playSfx('cat_purr');
 
     // Terrain-safe natural reaction: NEVER flip belly-up on walls/pillars OR tight bag-flanking corners!
-    // Belly-up ONLY on wide clean open ground once familiar (>=3); otherwise warm grounded nuzzle!
+    // Belly-up ONLY on wide clean open ground once familiar (>=3) with smooth cross-dissolve; otherwise warm in-place nuzzle!
     const isTightSpot = perch.layer === 'wall' || perch.narrow || perch.kind === 'lower_corner';
     const allowBelly = !isTightSpot && res.isFamiliar;
-    const nextPose = allowBelly ? 'belly' : wrapEl.dataset.idlePose || 'sit';
+    const idlePose = wrapEl.dataset.idlePose || 'sit';
+    const nextPose = allowBelly ? 'belly' : idlePose;
     const animKind = allowBelly ? 'belly' : 'nuzzle';
     const animCls = allowBelly ? 'anim-cat-belly-soft' : 'anim-cat-nuzzle';
-    triggerCatPoseOverride(catDef.id, nextPose, animKind, allowBelly ? 3000 : 1800);
+    const durMs = allowBelly ? 3200 : 2100;
+    triggerCatLivingReaction(catDef.id, allowBelly ? 'belly' : 'pet', { idlePose, durationSec: durMs / 1000 });
+    triggerCatPoseOverride(catDef.id, nextPose, animKind, durMs);
     applyInPlaceCatPose(wrapEl, catDef, nextPose, animCls, perch, sceneKind, layout);
     spawnCatFloatParticles(wrapEl, 'pet');
     showCatReactionBubble(
@@ -8310,9 +8319,10 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
     if (moneyPill) {
       moneyPill.innerHTML = renderHudMoneyHtml(state.money);
     }
-    // Always settle into crisp sitting posture for a cute joyful bounce-hop (never hops frozen mid-stride in walk!)
-    const reactPose = 'sit';
-    triggerCatPoseOverride(catDef.id, reactPose, 'feed', 2000);
+    // Keep the cat's exact current natural posture (NO jarring loaf->standing teleport!) and play joyful in-place munching!
+    const reactPose = wrapEl.dataset.idlePose || 'sit';
+    triggerCatLivingReaction(catDef.id, 'eat', { idlePose: reactPose, durationSec: 2.3 });
+    triggerCatPoseOverride(catDef.id, reactPose, 'feed', 2300);
     applyInPlaceCatPose(wrapEl, catDef, reactPose, 'anim-cat-feed', perch, sceneKind, layout);
     spawnCatFloatParticles(wrapEl, 'feed', res.gainedAffinity ? getCatAffinityTone(res.affinity) : '');
     showCatReactionBubble(
@@ -8482,9 +8492,11 @@ function mountSceneCats(layer, sceneKind, layout) {
 
     wrap.innerHTML = `
       <span class="scene-cat-shadow"></span>
-      <img draggable="false" class="scene-cat-img ${shouldFlip ? 'is-flipped' : ''}" src="${
-        catDef.sprites[activePose] || catDef.sprites.sit
-      }" alt="${catDef.name}" style="height:${box.heightPx}px;" />
+      <div class="scene-cat-img" style="height:${box.heightPx}px;">
+        <img draggable="false" class="scene-cat-fallback-img ${shouldFlip ? 'is-flipped' : ''}" src="${
+          catDef.sprites[activePose] || catDef.sprites.sit
+        }" alt="${catDef.name}" style="height:${box.heightPx}px;" />
+      </div>
       ${giftHtml}
     `;
 
@@ -8512,11 +8524,26 @@ function mountSceneCats(layer, sceneKind, layout) {
         dismissActiveCatPopover();
       } else {
         playSfx('click');
+        triggerCatLivingReaction(catDef.id, 'tap_curious', { idlePose });
         openCatActionPopover(layer, wrap, catDef, perch, sceneKind, layout);
       }
     };
 
     layer.appendChild(wrap);
+    mountLivingCatCanvas({
+      wrapEl: wrap,
+      boxEl: wrap.querySelector('.scene-cat-img'),
+      fallbackImg: wrap.querySelector('.scene-cat-fallback-img'),
+      catDef,
+      idlePose,
+      idleFlip,
+      cx: box.x,
+      baseHeightPx: box.heightPx,
+      getPoseHeightPx: (pKey) => {
+        const rBox = resolvePerchLayout(sceneKind, perch, catDef, pKey, layout, jitter);
+        return rBox ? rBox.heightPx : box.heightPx;
+      },
+    });
     if (!ent.gift && ui.activeCatId === catDef.id) {
       openCatActionPopover(layer, wrap, catDef, perch, sceneKind, layout);
     }
@@ -8850,6 +8877,8 @@ if (
         `./src/sfx.js${ASSET_VER}`,
         `./src/core/gameConfig.js${ASSET_VER}`,
         `./src/core/gameEngine.js${ASSET_VER}`,
+        `./src/core/catRigData.js${ASSET_VER}`,
+        `./src/core/catAnimator.js${ASSET_VER}`,
         `./src/core/catSystem.js${ASSET_VER}`,
         './assets/fonts/NotoSansSC-VF.woff2',
         `./assets/icons/favicon.ico${ASSET_VER}`,

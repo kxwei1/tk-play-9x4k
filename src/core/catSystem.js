@@ -7,7 +7,8 @@
 // - Chronological 《深宫曲》-style per-cat memory log (相伴记事)
 // - Strictly ZERO garbage-pile / floating perches across all 11 scenes (solid ledges + multi-zone clean ground)
 
-import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=172';
+import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=173';
+import { CAT_RIG_DATA } from './catRigData.js?v=173';
 
 export const CAT_FEED_COST = 1; // Strictly fixed ¥1 dried fish — NEVER scales with level!
 export const CAT_MAX_AFFINITY = 10;
@@ -159,7 +160,7 @@ export const CAT_ROSTER = [
     name: '奶糖',
     siteId: 'toyfactory',
     sizeScale: 0.98,
-    idle2Kind: 'lick',
+    idle2Kind: 'loaf',
     sprites: makeCatSprites('naitang'),
     shyPetLines: ['温柔的奶糖轻轻靠过来，让你摸了摸脑袋~', '奶糖安安静静地眯起浅蓝眼睛，软甜治愈~'],
     petLines: ['奶糖轻轻舔了舔你的指尖，温柔得像融化的糖~', '奶糖发出细软的呼噜声，整只猫都软绵绵的~'],
@@ -432,12 +433,15 @@ export const SITE_PERCHES = {
   ],
 };
 
-// Uniform head-size height table (CSS px on 414px logical stage)
+// Verified visual-mass-calibrated height table (CSS px on 414px logical stage)
+// Ensures every cat's sit, idle2 (loaf/lick), walk, and belly share identical physical head & body scale!
 export function getPoseBaseHeightPx(catDef, poseKey) {
-  if (poseKey === 'belly') return 47;
-  if (poseKey === 'idle2') return catDef?.idle2Kind === 'lick' ? 58 : 44;
-  if (poseKey === 'walk') return 56;
-  return 60; // 'sit'
+  const rigH = catDef?.id ? CAT_RIG_DATA[catDef.id]?.[poseKey]?.h : null;
+  if (typeof rigH === 'number' && rigH > 0) return rigH;
+  if (poseKey === 'belly') return 42;
+  if (poseKey === 'idle2') return catDef?.idle2Kind === 'lick' ? 53 : 37;
+  if (poseKey === 'walk') return 50;
+  return 58; // 'sit'
 }
 
 export function mapHomeBgPoint(u, v, skyPad = 0) {

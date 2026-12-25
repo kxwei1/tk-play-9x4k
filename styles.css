@@ -6272,111 +6272,40 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   );
   pointer-events: none;
   z-index: 0;
+  animation: catShadowBreathe 3.6s ease-in-out infinite;
+}
+@keyframes catShadowBreathe {
+  0%, 100% { transform: translateX(-50%) scaleX(1); opacity: 0.94; }
+  50% { transform: translateX(-50%) scaleX(1.045); opacity: 1; }
 }
 .scene-cat-img {
   position: relative;
   z-index: 1;
-  width: auto;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  overflow: visible;
+}
+.scene-cat-canvas {
+  position: absolute;
   display: block;
+  pointer-events: none;
+}
+.scene-cat-fallback-img {
+  display: block;
+  width: auto;
   object-fit: contain;
   pointer-events: none;
-  transform-origin: center bottom;
-  animation: catIdleBreathe 3.2s ease-in-out infinite;
 }
-.scene-cat-img.is-flipped {
+.scene-cat-fallback-img.is-flipped {
   transform: scaleX(-1);
-  animation: catIdleBreatheFlip 3.2s ease-in-out infinite;
 }
-.scene-cat-wrap.pose-walk .scene-cat-img {
-  animation: catIdleBreathe 2.6s ease-in-out infinite;
-}
-.scene-cat-wrap.pose-walk .scene-cat-img.is-flipped {
-  animation: catIdleBreatheFlip 2.6s ease-in-out infinite;
-}
-/* Grounded soft breathing for belly pose — NEVER stiffly rocks whole sprite like cardboard! */
-.scene-cat-wrap.pose-belly .scene-cat-img {
-  animation: catBellySoftBreathe 2.4s ease-in-out infinite;
-}
-.scene-cat-wrap.pose-belly .scene-cat-img.is-flipped {
-  animation: catBellySoftBreatheFlip 2.4s ease-in-out infinite;
-}
-.scene-cat-wrap.is-narrow-perch.pose-belly .scene-cat-img {
+.scene-cat-wrap.is-narrow-perch.pose-belly .scene-cat-fallback-img {
   max-width: 68px;
 }
-.scene-cat-wrap.is-narrow-perch.pose-walk .scene-cat-img {
+.scene-cat-wrap.is-narrow-perch.pose-walk .scene-cat-fallback-img {
   max-width: 66px;
-}
-/* Gentle grounded upward rub when petted on wall / shy cat (zero floating flip!) */
-.scene-cat-wrap.anim-cat-nuzzle .scene-cat-img {
-  animation: catNuzzleSoft 0.56s cubic-bezier(0.25, 1.25, 0.38, 1), catIdleBreathe 2.8s ease-in-out 0.56s infinite;
-}
-.scene-cat-wrap.anim-cat-nuzzle .scene-cat-img.is-flipped {
-  animation: catNuzzleSoftFlip 0.56s cubic-bezier(0.25, 1.25, 0.38, 1), catIdleBreatheFlip 2.8s ease-in-out 0.56s infinite;
-}
-/* Gentle grounded roll-settle when petted on open ground */
-.scene-cat-wrap.anim-cat-belly-soft .scene-cat-img {
-  animation: catBellySettle 0.45s cubic-bezier(0.22, 1.2, 0.36, 1), catBellySoftBreathe 2.2s ease-in-out 0.45s infinite;
-}
-.scene-cat-wrap.anim-cat-belly-soft .scene-cat-img.is-flipped {
-  animation: catBellySettleFlip 0.45s cubic-bezier(0.22, 1.2, 0.36, 1), catBellySoftBreatheFlip 2.2s ease-in-out 0.45s infinite;
-}
-/* Crisp joyful grateful hop when fed dried fish */
-.scene-cat-wrap.anim-cat-feed .scene-cat-img {
-  animation: catFeedHop 0.48s cubic-bezier(0.22, 1.35, 0.36, 1), catIdleBreathe 2.8s ease-in-out 0.48s infinite;
-}
-.scene-cat-wrap.anim-cat-feed .scene-cat-img.is-flipped {
-  animation: catFeedHopFlip 0.48s cubic-bezier(0.22, 1.35, 0.36, 1), catIdleBreatheFlip 2.8s ease-in-out 0.48s infinite;
-}
-
-@keyframes catIdleBreathe {
-  0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(1.018, 0.984); }
-}
-@keyframes catIdleBreatheFlip {
-  0%, 100% { transform: scale(-1, 1); }
-  50% { transform: scale(-1.018, 0.984); }
-}
-@keyframes catBellySoftBreathe {
-  0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(1.028, 0.968); }
-}
-@keyframes catBellySoftBreatheFlip {
-  0%, 100% { transform: scale(-1, 1); }
-  50% { transform: scale(-1.028, 0.968); }
-}
-@keyframes catBellySettle {
-  0% { transform: scale(0.94, 1.05); opacity: 0.9; }
-  55% { transform: scale(1.04, 0.95); opacity: 1; }
-  100% { transform: scale(1, 1); opacity: 1; }
-}
-@keyframes catBellySettleFlip {
-  0% { transform: scale(-0.94, 1.05); opacity: 0.9; }
-  55% { transform: scale(-1.04, 0.95); opacity: 1; }
-  100% { transform: scale(-1, 1); opacity: 1; }
-}
-@keyframes catNuzzleSoft {
-  0% { transform: scale(1, 1); }
-  35% { transform: scale(0.96, 1.06); }
-  70% { transform: scale(1.03, 0.97); }
-  100% { transform: scale(1, 1); }
-}
-@keyframes catNuzzleSoftFlip {
-  0% { transform: scale(-1, 1); }
-  35% { transform: scale(-0.96, 1.06); }
-  70% { transform: scale(-1.03, 0.97); }
-  100% { transform: scale(-1, 1); }
-}
-@keyframes catFeedHop {
-  0% { transform: translateY(0) scale(1.03, 0.94); }
-  40% { transform: translateY(-7px) scale(0.97, 1.06); }
-  76% { transform: translateY(1px) scale(1.03, 0.96); }
-  100% { transform: translateY(0) scale(1, 1); }
-}
-@keyframes catFeedHopFlip {
-  0% { transform: scaleX(-1) translateY(0) scale(1.03, 0.94); }
-  40% { transform: scaleX(-1) translateY(-7px) scale(0.97, 1.06); }
-  76% { transform: scaleX(-1) translateY(1px) scale(1.03, 0.96); }
-  100% { transform: scaleX(-1) translateY(0) scale(1, 1); }
 }
 
 /* Glowing Mini Gift Parcel Beside Courtyard Cat's Paws */

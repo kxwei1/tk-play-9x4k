@@ -12,14 +12,14 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './gameConfig.js?v=172';
+} from './gameConfig.js?v=173';
 import {
   createDefaultCatState,
   ensureCatState,
   markSiteDugToday,
   ensureCourtyardCats,
   preserveUnclaimedCourtyardGifts,
-} from './catSystem.js?v=172';
+} from './catSystem.js?v=173';
 
 export function roundToTenth(val) {
   return Math.round(((val || 0) + 1e-9) * 10) / 10;
