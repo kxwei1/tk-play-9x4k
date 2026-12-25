@@ -12,13 +12,13 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './gameConfig.js?v=170';
+} from './gameConfig.js?v=171';
 import {
   createDefaultCatState,
   ensureCatState,
   ensureCourtyardCats,
   preserveUnclaimedCourtyardGifts,
-} from './catSystem.js?v=170';
+} from './catSystem.js?v=171';
 
 export function roundToTenth(val) {
   return Math.round(((val || 0) + 1e-9) * 10) / 10;
@@ -832,7 +832,26 @@ export function beginOutingToSite(state, siteId) {
   state.screen = 'junkyard';
 }
 
+export function canSwitchToOutingSite(state, targetSiteId) {
+  if (!state || state.phase !== 'outing') return true;
+  if (!targetSiteId || targetSiteId === state.currentSiteId) return true;
+  if ((state.digsLeft || 0) > 0) return true;
+  // Once today's digs hit 0, ONLY allow returning to another site that still has leftover ground items from today!
+  const sg = state.siteGrounds?.[targetSiteId];
+  return !!(sg && Array.isArray(sg.items) && sg.items.length > 0);
+}
+
+export function hasAnyOtherSwitchableOutingSite(state) {
+  if (!state || state.phase !== 'outing') return false;
+  if ((state.digsLeft || 0) > 0) return true;
+  if (!state.siteGrounds || typeof state.siteGrounds !== 'object') return false;
+  return Object.entries(state.siteGrounds).some(
+    ([sId, sg]) => sId !== state.currentSiteId && Array.isArray(sg?.items) && sg.items.length > 0
+  );
+}
+
 export function switchOutingSite(state, siteId) {
+  if (!canSwitchToOutingSite(state, siteId)) return false;
   if (!state.siteGrounds || typeof state.siteGrounds !== 'object') {
     state.siteGrounds = {};
   }
@@ -849,6 +868,7 @@ export function switchOutingSite(state, siteId) {
   }
   state.currentSiteId = siteId;
   state.screen = 'junkyard';
+  return true;
 }
 
 export function getCurrentContainer(state) {

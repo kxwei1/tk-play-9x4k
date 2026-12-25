@@ -6781,6 +6781,24 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   line-height: 1.54;
 }
 
+.pill-site-switch.is-switch-locked {
+  opacity: 0.86;
+  cursor: default;
+}
+.loc-card.is-digs-locked {
+  opacity: 0.66;
+}
+.loc-card.is-digs-locked .loc-thumb-bg {
+  filter: saturate(0.55);
+}
+.loc-go-btn.is-disabled {
+  background: #d5cfc4;
+  color: #7c7162;
+  border-color: #b7ae9e;
+  box-shadow: none;
+  cursor: default;
+}
+
 /* Flat Airy 「猫友」 List Tab (ZERO Nested Boxes, ZERO Keepsake Clutter!) */
 .cat-flat-head-line {
   display: flex;

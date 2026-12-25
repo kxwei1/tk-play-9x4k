@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=170';
+} from './core/gameConfig.js?v=171';
 import {
   CAT_FEED_COST,
   CAT_MAX_AFFINITY,
@@ -37,7 +37,7 @@ import {
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=170';
+} from './core/catSystem.js?v=171';
 import {
   createDefaultStats,
   nextUid,
@@ -58,6 +58,8 @@ import {
   isBuyerPresentNow,
   getEffectiveDailyDigMax,
   beginOutingToSite,
+  canSwitchToOutingSite,
+  hasAnyOtherSwitchableOutingSite,
   switchOutingSite,
   getCurrentContainer,
   getWarehouseCapacity,
@@ -81,8 +83,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=170';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=170';
+} from './core/gameEngine.js?v=171';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=171';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -4610,16 +4612,33 @@ function renderMapScreen() {
 
   const playerLv = state.level || 1;
   const activeEvEntry = getActiveUnlockedEventEntry();
+  const isOutingZeroDigs = state.phase === 'outing' && (state.digsLeft || 0) <= 0;
   LOCATIONS.forEach((loc) => {
     const unlocked = loc.playable && playerLv >= loc.reqLevel;
+    const isCurrentSite = state.phase === 'outing' && state.currentSiteId === loc.id;
+    const leftoverHere = isCurrentSite
+      ? (state.groundItems?.length || 0)
+      : (state.siteGrounds?.[loc.id]?.items?.length || 0);
+    const blockedByZeroDigs = unlocked && isOutingZeroDigs && !canSwitchToOutingSite(state, loc.id);
     // Strictly show event ONLY if this site is unlocked AND matches the single active event!
-    const ev = unlocked && activeEvEntry?.loc.id === loc.id ? activeEvEntry.ev : null;
+    const ev = unlocked && !blockedByZeroDigs && activeEvEntry?.loc.id === loc.id ? activeEvEntry.ev : null;
     const evTier = ev?.tier || 1;
     const card = document.createElement('div');
-    card.className = `loc-card ${!unlocked ? 'locked' : ev ? `event-active tier-${evTier}` : ''}`;
+    card.className = `loc-card ${!unlocked ? 'locked' : blockedByZeroDigs ? 'is-digs-locked' : ev ? `event-active tier-${evTier}` : ''}`;
     const cornerBadgeHtml = loc.themeBadge
       ? `<div class="theme-corner-badge">Lv.${loc.reqLevel} · ${loc.themeBadge}</div>`
       : `<div class="lv-corner-badge">Lv.${loc.reqLevel}</div>`;
+
+    let footBtnHtml = '';
+    if (!unlocked) {
+      footBtnHtml = `<div class="loc-req-tag">${UI_ICONS.lockMuted}<span>Lv.${loc.reqLevel} 解锁</span></div>`;
+    } else if (blockedByZeroDigs) {
+      footBtnHtml = `<button class="loc-go-btn is-disabled" disabled>今日次数已用完</button>`;
+    } else if (isOutingZeroDigs) {
+      footBtnHtml = `<button class="loc-go-btn">${isCurrentSite ? '返回现场' : `回去收拾 (${leftoverHere}件)`}</button>`;
+    } else {
+      footBtnHtml = `<button class="loc-go-btn">${ev ? '立即前往' : '前往翻找'}</button>`;
+    }
 
     card.innerHTML = `
       <div class="loc-thumb">
@@ -4644,27 +4663,30 @@ function renderMapScreen() {
       </div>
       <div class="loc-card-foot">
         <div class="loc-title">${loc.name}</div>
-        ${
-          unlocked
-            ? `<button class="loc-go-btn">${ev ? '立即前往' : '前往翻找'}</button>`
-            : `<div class="loc-req-tag">${UI_ICONS.lockMuted}<span>Lv.${loc.reqLevel} 解锁</span></div>`
-        }
+        ${footBtnHtml}
       </div>
     `;
-    if (unlocked) {
+    if (unlocked && !blockedByZeroDigs) {
       card.style.cursor = 'pointer';
       const enterSite = () => {
         if (state.phase !== 'outing') {
           ui.outingSeenNewItemIds.clear();
           beginOutingToSite(state, loc.id);
         } else {
-          switchOutingSite(state, loc.id);
+          if (!switchOutingSite(state, loc.id)) {
+            showToast('今日翻找次数已用完，无法前往新地点');
+            return;
+          }
         }
         ui.selectedPolyUid = null;
         playSfx('click');
         render();
       };
       card.onclick = enterSite;
+    } else if (blockedByZeroDigs) {
+      card.onclick = () => {
+        showToast('今日翻找次数已用完，无法前往新地点');
+      };
     } else {
       card.onclick = () => {
         const lp = getLevelProgress(state);
@@ -4839,11 +4861,12 @@ function renderJunkyardScreen() {
   const hud = document.createElement('div');
   hud.className = 'hud-top-row hud-compact';
   hud.style.gap = '5px';
+  const canSwitchSiteNow = hasAnyOtherSwitchableOutingSite(state);
   hud.innerHTML = `
     ${renderHandbookBtnHtml('btn-open-handbook-junk')}
-    <button class="pill-badge pill-mint pill-site-switch" id="btn-switch-site" title="切换拾荒地点">
+    <button class="pill-badge pill-mint pill-site-switch ${canSwitchSiteNow ? '' : 'is-switch-locked'}" id="btn-switch-site" title="${canSwitchSiteNow ? '切换拾荒地点' : '今日翻找次数已用完'}">
       <span>${loc.name}</span>
-      ${UI_ICONS.swap}
+      ${canSwitchSiteNow ? UI_ICONS.swap : ''}
     </button>
     <div class="hud-capsule-spacer" aria-hidden="true"></div>
   `;
@@ -5050,6 +5073,11 @@ function renderJunkyardScreen() {
 
   document.getElementById('btn-switch-site').onclick = () => {
     if (ui.isDigging) return;
+    if (!hasAnyOtherSwitchableOutingSite(state)) {
+      playSfx('click');
+      showToast('今日翻找次数已用完，收拾好即可回家');
+      return;
+    }
     state.screen = 'map';
     playSfx('click');
     render();

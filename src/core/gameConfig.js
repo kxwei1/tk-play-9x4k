@@ -1,7 +1,7 @@
 // Master Configuration for 《垃圾大王》 (Unified 10-Site Big Map + Lv.1~Lv.10 Progression + Real-World Value Ladder + Wealth Titles & Achievements)
 // Asset cache-buster version (kept in sync with index.html & sw.js)
-export const ASSET_VER = '?v=170';
-export const APP_VERSION_LABEL = 'v1.6.10';
+export const ASSET_VER = '?v=171';
+export const APP_VERSION_LABEL = 'v1.6.11';
 
 export const CATEGORIES = {
   paper: { id: 'paper', name: '废纸', short: '纸', color: '#d89b48' },

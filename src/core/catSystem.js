@@ -7,7 +7,7 @@
 // - Chronological 《深宫曲》-style per-cat memory log (相伴记事)
 // - Strictly ZERO garbage-pile / floating perches across all 11 scenes (solid ledges + multi-zone clean ground)
 
-import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=170';
+import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=171';
 
 export const CAT_FEED_COST = 1; // Strictly fixed ¥1 dried fish — NEVER scales with level!
 export const CAT_MAX_AFFINITY = 10;
@@ -566,10 +566,13 @@ export function createDefaultCatState() {
   return {
     met: {},          // catId -> { metDay, metSiteId, affinity(0..10), feeds, pets, lastFedDay, lastPetLogDay, giftsGiven, warmGiftIds[], logs[] }
     dailySite: {},    // siteId -> { day, spawns: [{ catId, perchId, initPose, flip, jitter }] }
+    dailyCatRoll: { day: 0, activeSiteId: null, hasCatToday: false, eventRolled: false }, // At most ONE site per day spawns stray cats (ZERO map-hop farming!)
+    siteDryStreak: 0, // Consecutive outing days with 0 street cats (gentle pity at 4 dry days)
     courtyard: {
       stamp: '',
       visitors: [],   // [{ catId, perchId, initPose, flip, jitter, gift: null | { kind, itemId?, warmGiftId?, fromSiteId? } }]
     },
+    lastCasualCourtyardDay: 0, // At most 1 casual (non-gift) courtyard visit per day
     pendingGifts: [], // [{ catId, fromSiteId, earnedDay, earnedPhase, preRolledGift? }]
     feedDryStreak: 0,
     totalFeedsEver: 0,
@@ -668,6 +671,17 @@ export function ensureCatState(state) {
   c.met = cleanMet;
 
   if (!c.dailySite || typeof c.dailySite !== 'object' || Array.isArray(c.dailySite)) c.dailySite = {};
+  if (!c.dailyCatRoll || typeof c.dailyCatRoll !== 'object' || Array.isArray(c.dailyCatRoll)) {
+    c.dailyCatRoll = { day: 0, activeSiteId: null, hasCatToday: false, eventRolled: false };
+  }
+  c.dailyCatRoll = {
+    day: Math.max(0, Math.floor(Number(c.dailyCatRoll.day) || 0)),
+    activeSiteId: typeof c.dailyCatRoll.activeSiteId === 'string' ? c.dailyCatRoll.activeSiteId : null,
+    hasCatToday: !!c.dailyCatRoll.hasCatToday,
+    eventRolled: !!c.dailyCatRoll.eventRolled,
+  };
+  c.siteDryStreak = Number.isFinite(Number(c.siteDryStreak)) && Number(c.siteDryStreak) >= 0 ? Math.min(20, Math.floor(Number(c.siteDryStreak))) : 0;
+  c.lastCasualCourtyardDay = Math.max(0, Math.floor(Number(c.lastCasualCourtyardDay) || 0));
   if (!c.courtyard || typeof c.courtyard !== 'object' || Array.isArray(c.courtyard)) {
     c.courtyard = { stamp: '', visitors: [] };
   }
@@ -700,7 +714,14 @@ function pickInitialPoseForPerch(perch, rng = Math.random) {
 
 // ============================================================================
 // Scavenging Site Daily Spawn (Unlocked ONLY after first buyer visit/income!)
-// Rolled ONCE per Day+Site — multi-zone random placement, ZERO map-switch farming!
+// Holistic Cat Pacing Architecture:
+// 1. Global Daily Cap: STRICTLY at most 1 cat-bearing site per day across ALL 10 maps (ZERO map-hop farming!).
+// 2. Normal Outings: Cozy Easter-egg cadence (~35% of days, ~2.8d mean gap, 4-day pity; 86% 1 cat / 14% 2 cats).
+// 3. Special Event Catch-Up: Visiting today's single active special-event site (especially 老居民楼 or any map
+//    that still has unmet / <3 affinity residents) boosts encounter rate to 85%~90% so earlier-map cats remain
+//    smoothly befriendable via events even after you progress to higher maps!
+// 4. Smart Resident Weighting: When spawning 1 cat at a map, prefers residents still <3/10 (~78%) so both cats
+//    on a map organically reach familiar (3/10 -> courtyard visits) without getting stuck on one cat.
 // ============================================================================
 export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.random) {
   const cs = ensureCatState(state);
@@ -719,16 +740,81 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
     return [];
   }
 
-  // First scavenging trip after cats unlock guarantees 1 welcoming cat encounter!
+  const hasActiveEventHere = !!(state.dailyEvents && state.dailyEvents[siteId]);
+  const hasUnfamiliarResident = residents.some((c) => (cs.met[c.id]?.affinity || 0) < CAT_COURTYARD_MIN_AFFINITY);
+
+  // Enforce global 1-cat-site/day cap!
+  // Only exception: if an earlier normal site today rolled 0 cats (`hasCatToday === false`), today's SINGLE active
+  // special-event site still gets one boosted event roll (cannot be farmed since at most 1 site has an event per day!).
+  if (cs.dailyCatRoll.day === day && cs.dailyCatRoll.activeSiteId !== siteId) {
+    const allowSingleEventBonusRoll = hasActiveEventHere && !cs.dailyCatRoll.hasCatToday && !cs.dailyCatRoll.eventRolled;
+    if (!allowSingleEventBonusRoll) {
+      cs.dailySite[siteId] = { day, spawns: [] };
+      return [];
+    }
+  }
+
   let count = 0;
+  const dry = cs.siteDryStreak || 0;
+  const isEventBonusRetry = cs.dailyCatRoll.day === day && hasActiveEventHere && !cs.dailyCatRoll.hasCatToday;
+  const siteLoc = LOCATIONS.find((l) => l.id === siteId);
+  const isEarlierMapReturn = !!siteLoc && (siteLoc.reqLevel || 1) < (state.level || 1);
+  const unfamiliarCount = residents.filter((c) => (cs.met[c.id]?.affinity || 0) < CAT_COURTYARD_MIN_AFFINITY).length;
+
   if (!cs.firstUnlockSeen && Object.keys(cs.met).length === 0) {
+    // First scavenging trip right after cats unlock guarantees 1 welcoming cat encounter!
     count = 1;
     cs.firstUnlockSeen = true;
+    cs.siteDryStreak = 0;
+  } else if (hasActiveEventHere) {
+    // Active Special Event boosts neighborhood liveliness:
+    // - Returning to 老居民楼 / any earlier map during its special event while cats are still <3/10:
+    //   100% encounter & ~70% chance BOTH residents greet you so old-map cats never fall behind!
+    // - Current frontier map special event with <3/10 cats: 85% encounter (~32% both)!
+    // - All cats here already familiar (>=3/10): 50% gentle boost (100% if dry >= 4 pity!).
+    const eventChance =
+      dry >= 4
+        ? 1.0
+        : hasUnfamiliarResident
+          ? isEarlierMapReturn || siteId === 'residential'
+            ? 1.0
+            : 0.85
+          : 0.50;
+    if (rng() < eventChance) {
+      const doubleChance =
+        unfamiliarCount >= 2 && (isEarlierMapReturn || siteId === 'residential')
+          ? 0.72
+          : hasUnfamiliarResident
+            ? 0.30
+            : 0.14;
+      count = rng() < doubleChance ? Math.min(2, residents.length) : 1;
+      cs.siteDryStreak = 0;
+    } else {
+      count = 0;
+      if (!isEventBonusRetry) cs.siteDryStreak = dry + 1;
+    }
   } else {
-    const r = rng();
-    if (r < 0.14) count = 0;
-    else if (r < 0.82) count = 1;
-    else count = Math.min(2, residents.length);
+    // Normal outing: occasional cozy Easter-egg rhythm (~33-36% of outings, ~2.8d mean interval, strict 4-day pity)
+    const appearChance = dry >= 4 ? 1.0 : dry === 3 ? 0.70 : dry === 2 ? 0.45 : dry === 1 ? 0.30 : 0.18;
+    if (rng() < appearChance) {
+      count = rng() < 0.86 ? 1 : Math.min(2, residents.length);
+      cs.siteDryStreak = 0;
+    } else {
+      count = 0;
+      cs.siteDryStreak = dry + 1;
+    }
+  }
+
+  cs.dailyCatRoll = {
+    day,
+    activeSiteId: count > 0 ? siteId : cs.dailyCatRoll.day === day ? cs.dailyCatRoll.activeSiteId : null,
+    hasCatToday: count > 0 || (cs.dailyCatRoll.day === day && !!cs.dailyCatRoll.hasCatToday),
+    eventRolled: hasActiveEventHere || (cs.dailyCatRoll.day === day && !!cs.dailyCatRoll.eventRolled),
+  };
+
+  if (count === 0) {
+    cs.dailySite[siteId] = { day, spawns: [] };
+    return [];
   }
 
   const validPerches = layout
@@ -736,7 +822,31 @@ export function ensureSiteCatsForToday(state, siteId, layout = null, rng = Math.
     : perches;
   const usablePerches = validPerches.length > 0 ? validPerches : perches;
 
-  const shuffledCats = [...residents].sort(() => rng() - 0.5).slice(0, count);
+  // Smart Resident Selection: when spawning 1 cat, gently prioritize unmet or <3/10 unfamiliar residents (~78%)
+  // so players naturally meet & befriend both cats of a site instead of repeatedly seeing only one!
+  let pickedCats = [];
+  if (count >= residents.length) {
+    pickedCats = [...residents].sort(() => rng() - 0.5).slice(0, count);
+  } else {
+    const weights = residents.map((c) => {
+      const rec = cs.met[c.id];
+      if (!rec) return 3.6; // Unmet resident gets strong priority
+      if ((rec.affinity || 0) < CAT_COURTYARD_MIN_AFFINITY) return 2.8; // Still needs feeds to reach 3/10 courtyard unlock
+      return 1.0; // Already visits courtyard
+    });
+    const sumW = weights.reduce((a, b) => a + b, 0);
+    let roll = rng() * sumW;
+    let first = residents[0];
+    for (let i = 0; i < residents.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) {
+        first = residents[i];
+        break;
+      }
+    }
+    pickedCats = [first];
+  }
+  const shuffledCats = pickedCats;
   const usedPerches = new Set();
   const chosenPts = [];
   const approxPerchPt = (p) => {
@@ -915,9 +1025,21 @@ export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact 
     }
   }
 
-  // 2. Casual visiting cat: STRICTLY from familiar cats (met AND affinity >= 3)!
+  // 2. Casual visiting cat: STRICTLY from familiar cats (met AND affinity >= 3),
+  // occasional cozy cadence (~24% empty / ~10% alongside gift, max 1 casual phase per day)!
+  const curDay = state.day || 1;
   const familiarCats = getFamiliarCourtyardCats(state).filter((c) => !usedCatIds.has(c.id));
-  const wantCasual = visitors.length === 0 ? (rng() < 0.78 ? 1 : 0) : rng() < 0.48 ? 1 : 0;
+  const casualEligibleToday = (cs.lastCasualCourtyardDay || 0) !== curDay;
+  const wantCasual =
+    casualEligibleToday && familiarCats.length > 0
+      ? visitors.length === 0
+        ? rng() < 0.24
+          ? 1
+          : 0
+        : rng() < 0.10
+          ? 1
+          : 0
+      : 0;
 
   if (wantCasual > 0 && familiarCats.length > 0) {
     const chosenHomePts = visitors
@@ -949,6 +1071,7 @@ export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact 
       const p = pickRandom(availPerches, rng);
       usedCatIds.add(picked.id);
       usedPerchIds.add(p.id);
+      cs.lastCasualCourtyardDay = curDay;
       visitors.push({
         catId: picked.id,
         perchId: p.id,
