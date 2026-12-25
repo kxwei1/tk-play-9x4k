@@ -6,7 +6,7 @@
 // 4. Smooth in-place happy eating (ZERO jarring stand-up pose teleport!) & smooth cross-dissolve belly rolls
 // 5. Automatic Canvas 2D strip-breathing fallback if WebGL is unavailable, plus zero-CPU pause when hidden/empty
 
-import { CAT_RIG_DATA } from './catRigData.js?v=174';
+import { CAT_RIG_DATA } from './catRigData.js?v=175';
 
 const GRID_N = 14; // 14x14 smooth vertex mesh (196 verts, 392 tris -> ~0.05ms GPU!)
 const PAD_X_CSS = 12; // Invisible animation headroom around tight visual box (zero clipping on tail wag!)
@@ -856,13 +856,49 @@ function drawMicroParticles(ctx, b, now, rig, dx, dy, dw, dh, flipX, fx) {
 const activeInstances = new Set();
 let rafId = 0;
 
+/**
+ * Pre-warms the single shared WebGL context & preloads/decodes cat sprite textures during idle or Map screen,
+ * guaranteeing ZERO shader-compile hitch and ZERO delayed pop-in when entering any scene!
+ */
+export function prewarmCatAnimator(catDefs = []) {
+  try {
+    const gls = initSharedWebGL();
+    if (!Array.isArray(catDefs) || !catDefs.length) return;
+    for (const c of catDefs) {
+      if (!c?.sprites) continue;
+      for (const pKey of ['sit', 'idle2', 'walk']) {
+        const url = c.sprites[pKey];
+        if (!url) continue;
+        const rec = getLoadedSprite(url);
+        if (rec?.loaded && gls) {
+          ensureGlTexture(gls.gl, rec);
+        } else if (rec && !rec.prewarmBound) {
+          rec.prewarmBound = true;
+          rec.img.addEventListener(
+            'load',
+            () => {
+              rec.loaded = rec.img.naturalWidth > 0 && rec.img.naturalHeight > 0;
+              if (rec.loaded && glState && !glState.gl.isContextLost()) {
+                try {
+                  ensureGlTexture(glState.gl, rec);
+                } catch (_) {}
+              }
+            },
+            { once: true }
+          );
+        }
+      }
+    }
+  } catch (_) {}
+}
+
 function renderInstance(inst, now, allowPrune = true) {
   if (!inst.canvas) {
     activeInstances.delete(inst);
     return;
   }
-  if (!inst.canvas.isConnected) {
-    if (allowPrune && now - inst.createdAt > 0.08) {
+  if (allowPrune && !inst.canvas.isConnected) {
+    if (now - inst.createdAt > 0.12) {
       activeInstances.delete(inst);
     }
     return;
@@ -1005,6 +1041,7 @@ export function mountLivingCatCanvas({
   catDef,
   idlePose,
   idleFlip,
+  hasGift = false,
   cx,
   baseHeightPx,
   getPoseHeightPx,
@@ -1017,15 +1054,17 @@ export function mountLivingCatCanvas({
     }
   }
 
-  const brain = getOrCreateBrain(catDef.id, idlePose);
-  // If no active reaction is playing, align brain's current pose cleanly to scene's idlePose
-  if (!brain.reaction) {
-    brain.curPose = idlePose || 'sit';
+  const effectiveIdlePose = hasGift ? 'sit' : idlePose || 'sit';
+  const brain = getOrCreateBrain(catDef.id, effectiveIdlePose);
+  // If carrying a courtyard gift or no active reaction is playing, lock pose cleanly to scene's effectiveIdlePose
+  if (hasGift || !brain.reaction) {
+    if (hasGift) brain.reaction = null;
+    brain.curPose = effectiveIdlePose;
     brain.prevPose = null;
   }
 
   // Preload all 4 poses quietly so belly roll crossfade never stalls
-  getLoadedSprite(catDef.sprites[idlePose || 'sit']);
+  getLoadedSprite(catDef.sprites[effectiveIdlePose]);
   getLoadedSprite(catDef.sprites.belly);
 
   const canvas = document.createElement('canvas');
@@ -1043,7 +1082,7 @@ export function mountLivingCatCanvas({
     ctx,
     catDef,
     brain,
-    idlePose: idlePose || 'sit',
+    idlePose: effectiveIdlePose,
     idleFlip: !!idleFlip,
     cx: Number(cx || 207),
     baseHeightPx: Number(baseHeightPx || 50),

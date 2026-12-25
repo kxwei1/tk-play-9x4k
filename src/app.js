@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=174';
+} from './core/gameConfig.js?v=175';
 import {
   CAT_FEED_COST,
   CAT_MAX_AFFINITY,
@@ -37,12 +37,13 @@ import {
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=174';
+} from './core/catSystem.js?v=175';
 import {
+  prewarmCatAnimator,
   mountLivingCatCanvas,
   triggerCatLivingReaction,
   clearAllCatAnimReactions,
-} from './core/catAnimator.js?v=174';
+} from './core/catAnimator.js?v=175';
 import {
   createDefaultStats,
   nextUid,
@@ -88,8 +89,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=174';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=174';
+} from './core/gameEngine.js?v=175';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=175';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -4616,6 +4617,9 @@ function renderMapScreen() {
   grid.className = 'loc-grid-unified-10';
 
   const playerLv = state.level || 1;
+  // Quietly prewarm cat textures for all unlocked locations while player chooses a site -> 0ms pop-in on entry!
+  const unlockedCatDefs = LOCATIONS.filter((l) => l.playable && playerLv >= l.reqLevel).flatMap((l) => getCatsForSite(l.id));
+  prewarmCatAnimator(unlockedCatDefs);
   const activeEvEntry = getActiveUnlockedEventEntry();
   const isOutingZeroDigs = state.phase === 'outing' && (state.digsLeft || 0) <= 0;
   LOCATIONS.forEach((loc) => {
@@ -8016,7 +8020,7 @@ function triggerCatPoseOverride(catId, pose, animKind, durationMs = 2800) {
       delete ui.catPoseOverrides[catId];
       const wrap = appRoot?.querySelector(`.scene-cat-wrap[data-cat-id="${catId}"]`);
       const catDef = CAT_BY_ID[catId];
-      if (wrap && catDef) {
+      if (wrap && catDef && !wrap.classList.contains('has-cat-gift')) {
         const idlePose = wrap.dataset.idlePose || 'sit';
         const idleH = Number(wrap.dataset.idleHeight || 54);
         const idleFlip = wrap.dataset.idleFlip === '1';
@@ -8068,12 +8072,43 @@ function rectsOverlapPx(a, b, pad = 0) {
   return a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
 }
 
+function formatCatReactionHtml(rawText) {
+  const s = String(rawText || '').trim();
+  if (s.length <= 11) return s;
+  // Prefer splitting cleanly right after the natural Chinese clause punctuation closest to the midpoint
+  // so every longer reaction displays as two balanced, cozy lines instead of a wide single bar or 1-char widow!
+  const mid = s.length / 2;
+  let bestIdx = -1;
+  let bestDist = Infinity;
+  for (let i = 4; i <= s.length - 5; i++) {
+    const ch = s[i];
+    if (ch === '，' || ch === '！' || ch === '。' || ch === '、' || ch === '~' || ch === '～') {
+      const dist = Math.abs(i + 1 - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i + 1;
+      }
+    }
+  }
+  if (bestIdx > 0) {
+    const line1 = s.slice(0, bestIdx).trim();
+    const line2 = s.slice(bestIdx).trim();
+    if (line1.length >= 4 && line2.length >= 4) {
+      return `${line1}<br>${line2}`;
+    }
+  }
+  return s;
+}
+
 function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, badgeText = '') {
-  const prev = ui.catReactions[catId];
-  if (prev?.timerId) clearTimeout(prev.timerId);
+  // Keep at most ONE active reaction bubble on screen at a time so adjacent cats never overlap each other!
+  Object.values(ui.catReactions || {}).forEach((r) => {
+    if (r?.timerId) clearTimeout(r.timerId);
+  });
+  ui.catReactions = {};
   const layer = wrapEl?.closest('.screen-layer');
   if (!layer || !wrapEl) return;
-  layer.querySelectorAll(`.cat-reaction-bubble[data-cat-id="${catId}"]`).forEach((b) => b.remove());
+  layer.querySelectorAll('.cat-reaction-bubble').forEach((b) => b.remove());
 
   const cx = Number(wrapEl.dataset.cx || 207);
   const bottomY = Number(wrapEl.dataset.bottomY || 240);
@@ -8081,14 +8116,14 @@ function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, badgeText
   const b = document.createElement('div');
   b.className = 'cat-reaction-bubble';
   b.dataset.catId = catId;
-  b.innerHTML = `${badgeText ? `<div class="cat-react-badge">${badgeText}</div>` : ''}<div>${text}</div>`;
+  b.innerHTML = `${badgeText ? `<div class="cat-react-badge">${badgeText}</div>` : ''}<div class="cat-react-text">${formatCatReactionHtml(text)}</div>`;
   b.style.left = '207px';
   b.style.top = '120px';
   layer.appendChild(b);
 
   // Measure real untransformed width/height for razor-accurate edge & obstacle clamping!
-  const bw = Math.ceil(b.offsetWidth || 180);
-  const bh = Math.ceil(b.offsetHeight || 40);
+  const bw = Math.ceil(b.offsetWidth || 168);
+  const bh = Math.ceil(b.offsetHeight || 44);
   const m = getStageMetrics();
   const evRect = getLogicalObstacleRect(layer, '.junkyard-event-strip');
   const hudRect = getLogicalObstacleRect(layer, '.hud-top-row');
@@ -8162,8 +8197,10 @@ function spawnCatFloatParticles(wrapEl, kind = 'pet', affGainTone = '') {
     const plusEl = document.createElement('div');
     plusEl.className = `cat-float-plus cat-aff-${affGainTone}`;
     plusEl.innerHTML = `${CAT_HEART_SVG}<span>+1</span>`;
-    plusEl.style.left = `${Math.round(cx)}px`;
-    plusEl.style.top = `${Math.round(baseY - 12)}px`;
+    // Offset slightly to the side of the cat's ear so +1 never crosses centered reaction bubble text!
+    const sideOffset = cx > 207 ? -26 : 26;
+    plusEl.style.left = `${Math.round(Math.max(24, Math.min(390, cx + sideOffset)))}px`;
+    plusEl.style.top = `${Math.round(baseY - 4)}px`;
     layer.appendChild(plusEl);
     setTimeout(() => plusEl.remove(), 1280);
   }
@@ -8195,12 +8232,12 @@ function applyInPlaceCatPose(wrapEl, catDef, poseKey, animClass, perch, sceneKin
 function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
   layer.querySelectorAll('.cat-action-popover').forEach((el) => el.remove());
   layer.querySelectorAll('.scene-cat-wrap.is-selected').forEach((el) => el.classList.remove('is-selected'));
-  // Dismiss any lingering reaction toast on this cat so the B1 micro-bubble stays crisp & uncrowded!
-  layer.querySelectorAll(`.cat-reaction-bubble[data-cat-id="${catDef.id}"]`).forEach((el) => el.remove());
-  if (ui.catReactions[catDef.id]?.timerId) {
-    clearTimeout(ui.catReactions[catDef.id].timerId);
-    delete ui.catReactions[catDef.id];
-  }
+  // Dismiss any lingering reaction toast on the scene so the B1 micro-bubble stays crisp & never collides!
+  layer.querySelectorAll('.cat-reaction-bubble').forEach((el) => el.remove());
+  Object.values(ui.catReactions || {}).forEach((r) => {
+    if (r?.timerId) clearTimeout(r.timerId);
+  });
+  ui.catReactions = {};
 
   ui.activeCatId = catDef.id;
   wrapEl.classList.add('is-selected');
@@ -8340,7 +8377,6 @@ function mountSceneCats(layer, sceneKind, layout) {
   const cs = ensureCatState(state);
   let entries = [];
   let perchPool = [];
-  let justArrived = false;
   if (sceneKind === 'home') {
     const stamp = `${state.day || 1}_${state.phase || 'morning'}`;
     const wasStamped = cs.courtyard?.stamp === stamp;
@@ -8357,13 +8393,10 @@ function mountSceneCats(layer, sceneKind, layout) {
     const wasCached = !!(
       cs.dailySite?.[layout.siteId]?.day === day && Array.isArray(cs.dailySite[layout.siteId].spawns)
     );
-    // Wait until the 360ms dig reveal completes so cats appear naturally right as rummaging finishes!
-    if (!wasCached && ui.isDigging) return;
+    // Roll immediately on site entry so cats are ALREADY peacefully sitting there from Frame 0 (ZERO pop-in!)
     entries = ensureSiteCatsForToday(state, layout.siteId, layout);
-    const isFreshRoll = !wasCached && cs.dailySite?.[layout.siteId]?.day === day;
-    if (isFreshRoll) {
+    if (!wasCached && cs.dailySite?.[layout.siteId]?.day === day) {
       saveState();
-      justArrived = entries.length > 0;
     }
     perchPool = SITE_PERCHES[layout.siteId] || [];
   }
@@ -8380,7 +8413,11 @@ function mountSceneCats(layer, sceneKind, layout) {
     const catDef = CAT_BY_ID[ent.catId];
     if (!catDef) return null;
     const idlePose = ent.initPose || 'sit';
-    const ov = ui.catPoseOverrides[catDef.id];
+    if (ent.gift && ui.catPoseOverrides[catDef.id]) {
+      if (ui.catPoseOverrides[catDef.id].timerId) clearTimeout(ui.catPoseOverrides[catDef.id].timerId);
+      delete ui.catPoseOverrides[catDef.id];
+    }
+    const ov = ent.gift ? null : ui.catPoseOverrides[catDef.id];
     const activePose = ent.gift ? 'sit' : ov?.pose || idlePose;
     const jitter = Number(ent.jitter || 0);
     const origPerch = perchPool.find((p) => p.id === ent.perchId) || null;
@@ -8424,7 +8461,6 @@ function mountSceneCats(layer, sceneKind, layout) {
     }
   }
 
-  let arriveIdx = 0;
   for (const item of plan) {
     if (!item || !item.box || !item.perch) continue;
     const { ent, catDef, idlePose, ov, activePose, jitter, perch, box } = item;
@@ -8432,8 +8468,9 @@ function mountSceneCats(layer, sceneKind, layout) {
     const idleBox = resolvePerchLayout(sceneKind, perch, catDef, idlePose, layout, jitter) || box;
     const idleFlip = idlePose === 'walk' ? box.x > 220 : !!ent.flip;
     const shouldFlip = activePose === 'walk' ? box.x > 220 : idleFlip;
-    const animCls =
-      ov?.anim === 'belly'
+    const animCls = ent.gift
+      ? ''
+      : ov?.anim === 'belly'
         ? 'anim-cat-belly-soft'
         : ov?.anim === 'nuzzle'
           ? 'anim-cat-nuzzle'
@@ -8444,11 +8481,7 @@ function mountSceneCats(layer, sceneKind, layout) {
     const wrap = document.createElement('div');
     wrap.className = `scene-cat-wrap pose-${activePose} ${box.narrow ? 'is-narrow-perch' : ''} ${
       isEveningTint ? 'is-evening-tint' : ''
-    } ${ent.gift ? 'has-cat-gift' : ''} ${justArrived ? 'is-cat-arriving' : ''} ${animCls}`;
-    if (justArrived && arriveIdx > 0) {
-      wrap.style.animationDelay = `${arriveIdx * 110}ms`;
-    }
-    arriveIdx += 1;
+    } ${ent.gift ? 'has-cat-gift' : ''} ${animCls}`;
     wrap.dataset.catId = catDef.id;
     wrap.dataset.perchId = perch.id;
     wrap.dataset.idlePose = idlePose;
@@ -8537,6 +8570,7 @@ function mountSceneCats(layer, sceneKind, layout) {
       catDef,
       idlePose,
       idleFlip,
+      hasGift: !!ent.gift,
       cx: box.x,
       baseHeightPx: box.heightPx,
       getPoseHeightPx: (pKey) => {
@@ -8853,6 +8887,10 @@ setTimeout(() => {
     const img = new Image();
     img.src = c.sprite;
   });
+  // Pre-warm shared WebGL shader & unlocked resident cat sprites during idle so entering any map has 0 stutter & 0 pop-in!
+  const initLv = state?.level || 1;
+  const bootCats = LOCATIONS.filter((l) => l.playable && l.reqLevel <= Math.max(2, initLv)).flatMap((l) => getCatsForSite(l.id));
+  prewarmCatAnimator(bootCats);
 }, 250);
 
 // Offline support: register Service Worker and hand it the full static asset manifest for precaching,
