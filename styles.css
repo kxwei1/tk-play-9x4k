@@ -6442,6 +6442,9 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   transform: none;
   animation: catCalloutBobEdge 1.9s ease-in-out infinite;
 }
+.cat-gift-callout.lift-above-buyer {
+  bottom: calc(100% + 26px);
+}
 @keyframes catCalloutBobEdge {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-2.5px); }
@@ -6610,11 +6613,20 @@ body.has-open-modal #stage-wrapper.has-celebration-banner #toast-container {
   box-shadow: 0 3px 10px rgba(56, 36, 14, 0.14);
   pointer-events: none;
   z-index: 36;
-  animation: catPopIn 0.16s ease;
+  animation: catReactPopAbove 0.16s cubic-bezier(0.22, 1.3, 0.36, 1);
   transition: opacity 0.24s ease;
 }
 .cat-reaction-bubble.is-below {
   transform: translate(-50%, 0);
+  animation: catReactPopBelow 0.16s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+@keyframes catReactPopAbove {
+  0% { opacity: 0; transform: translate(-50%, calc(-100% + 4px)) scale(0.9); }
+  100% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
+@keyframes catReactPopBelow {
+  0% { opacity: 0; transform: translate(-50%, -4px) scale(0.9); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 .cat-reaction-bubble.is-fading {
   opacity: 0;

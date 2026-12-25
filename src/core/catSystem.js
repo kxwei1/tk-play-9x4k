@@ -7,7 +7,7 @@
 // - Chronological 《深宫曲》-style per-cat memory log (相伴记事)
 // - Strictly ZERO garbage-pile / floating perches across all 11 scenes (solid ledges + multi-zone clean ground)
 
-import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=168';
+import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=169';
 
 export const CAT_FEED_COST = 1; // Strictly fixed ¥1 dried fish — NEVER scales with level!
 export const CAT_MAX_AFFINITY = 10;
@@ -329,7 +329,7 @@ export function getCatsForSite(siteId) {
  */
 export function isCatSystemUnlocked(state) {
   if (!state || typeof state !== 'object') return false;
-  if ((state.totalEarnedEver || 0) > 0) return true;
+  if ((state.totalEarnedEver || 0) >= CAT_FEED_COST) return true;
   if (state.firstBuyerVisited && (state.money || 0) >= CAT_FEED_COST) return true;
   if (state.cats?.met && Object.keys(state.cats.met).length > 0) return true;
   return false;
@@ -349,7 +349,7 @@ export const HOME_PERCHES = [
   // Clean open courtyard flagstones — center (safe with buyer & lifted compact overflow!)
   { id: 'home_yard_center', u: 0.422, v: 0.446, layer: 'ground', scale: 0.96, narrow: false, jitterX: 10, safeWithBuyer: true, safeWithOverflow: true },
   // Clean open courtyard flagstones — inside gate (avoided when buyer or compact overflow active)
-  { id: 'home_gate_front', u: 0.665, v: 0.466, layer: 'ground', scale: 0.98, narrow: false, jitterX: 14, safeWithBuyer: false, safeWithOverflow: false },
+  { id: 'home_gate_front', u: 0.632, v: 0.466, layer: 'ground', scale: 0.98, narrow: false, jitterX: 10, safeWithBuyer: false, safeWithOverflow: false },
   // Clean open courtyard flagstones — front-left
   { id: 'home_yard_left', u: 0.265, v: 0.474, layer: 'ground', scale: 0.96, narrow: false, jitterX: 12, safeWithBuyer: true, safeWithOverflow: false },
   // Clean open courtyard flagstones — near house doorway step
@@ -491,6 +491,7 @@ export function resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout, ji
     hasEventStrip = false,
     dynamicGroundTop = 218,
     groundBot = 360,
+    groundGridBot = groundBot,
     dynamicBagTop = 454,
     bagVisTop = 400,
     containerTier = 1,
@@ -499,17 +500,21 @@ export function resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout, ji
   if (perch.kind === 'midlane') {
     // Open sunlit pavement BETWEEN the ground grid and the bag/tricycle!
     const isCenterSpot = perch.side === 'center' || perch.side === 'center_l' || perch.side === 'center_r';
-    // Center spots must stay strictly above the handlebar / top bag rim (`bagVisTop - 4`);
-    // Left/right shoulder spots clear the cargo cage top rail cleanly (T6 pink rail rises ~34px above bagTop!).
-    const railPad = containerTier >= 6 ? 38 : containerTier >= 5 ? 24 : containerTier >= 3 ? 20 : 2;
+    // Center spots stay above both page-dots (`groundBot`) and handlebar/top rim (`bagVisTop - 4`).
+    // Left/right shoulders sit clear of centered page-dots (`groundGridBot`)!
+    // ONLY T4..T6 tricycles have narrow center handlebars with open floor flanks; T3 wire cart is full-width to `bagVisTop`!
+    const railPad = containerTier >= 6 ? 38 : containerTier >= 5 ? 24 : 20;
     const ceilingY = isCenterSpot
       ? bagVisTop - 4
-      : containerTier >= 3
+      : containerTier >= 4
         ? Math.max(bagVisTop + 16, dynamicBagTop - railPad)
-        : bagVisTop - 2;
-    const minBottomY = groundBot + heightPx + 5;
+        : bagVisTop - 4;
+    const topFloorY = isCenterSpot ? groundBot : groundGridBot;
+    const availH = ceilingY - 2 - (topFloorY + 4);
+    if (availH < 40) return null; // Zero overlap guaranteed!
+    const fitH = Math.min(heightPx, Math.floor(availH));
+    const minBottomY = topFloorY + fitH + 4;
     const maxBottomY = ceilingY - 2;
-    if (maxBottomY < minBottomY) return null; // Zero overlap guaranteed!
     const baseX =
       perch.side === 'left'
         ? 52
@@ -522,18 +527,24 @@ export function resolvePerchLayout(sceneKind, perch, catDef, poseKey, layout, ji
               : 207;
     const x = Math.max(38, Math.min(stageW - 38, Math.round(baseX + jx)));
     const bottomY = Math.round((minBottomY + maxBottomY) / 2);
-    return { x, bottomY, heightPx, narrow: false, layer: 'midlane' };
+    return { x, bottomY, heightPx: fitH, narrow: false, layer: 'midlane' };
   }
 
   if (perch.kind === 'lower_corner') {
     // Clean sunlit pavement in bottom-left / bottom-right corners flanking curved T1 vest bag & T2 woven sack!
     if (containerTier > 2) return null; // T3..T6 have wide square cart/tricycle frames
+    const isT2Sack = containerTier === 2;
+    // T2 woven sack flares wider at lower corners -> keep cats compact, outward, and grounded with zero inward drift!
+    const cornerHeightPx = isT2Sack ? Math.round(baseH * (catDef.sizeScale || 1) * 0.72) : heightPx;
     const bottomBarTop = stageH - 72; // clear above bottom [收工回家]/[翻找] bar
-    const bottomY = Math.min(bottomBarTop - 6, Math.max(groundBot + heightPx + 140, stageH - 80));
-    if (bottomY - heightPx < groundBot + 16) return null;
-    const baseX = perch.side === 'left' ? 40 : 374;
-    const x = Math.max(34, Math.min(stageW - 34, Math.round(baseX + jx)));
-    return { x, bottomY: Math.round(bottomY), heightPx, narrow: false, layer: 'ground' };
+    const bottomY = isT2Sack
+      ? Math.min(bottomBarTop - 2, stageH - 74)
+      : Math.min(bottomBarTop - 6, Math.max(groundBot + cornerHeightPx + 140, stageH - 80));
+    if (bottomY - cornerHeightPx < groundBot + 16) return null;
+    const baseX = isT2Sack ? (perch.side === 'left' ? 31 : 383) : perch.side === 'left' ? 40 : 374;
+    const cornerJx = isT2Sack ? 0 : jx;
+    const x = Math.max(29, Math.min(stageW - 29, Math.round(baseX + cornerJx)));
+    return { x, bottomY: Math.round(bottomY), heightPx: cornerHeightPx, narrow: isT2Sack, layer: 'ground' };
   }
 
   // Solid architectural ledge (wall / roof / awning / pillar / beam)
@@ -680,7 +691,8 @@ function pickRandom(arr, rng = Math.random) {
 
 function pickInitialPoseForPerch(perch, rng = Math.random) {
   // NEVER spawn belly-up on any wall/roof/awning/pillar! Belly is strictly earned on open ground!
-  if (perch?.narrow || perch?.layer === 'wall') {
+  // On narrow spots & lower corners flanking bags, stick to cozy sit / loaf (idle2) so cats never look like walking into bags!
+  if (perch?.narrow || perch?.layer === 'wall' || perch?.kind === 'lower_corner' || perch?.id === 'home_door_step') {
     return pickRandom(['sit', 'sit', 'idle2', 'idle2'], rng) || 'sit';
   }
   return pickRandom(['sit', 'sit', 'idle2', 'walk'], rng) || 'sit';

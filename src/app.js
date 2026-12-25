@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=168';
+} from './core/gameConfig.js?v=169';
 import {
   CAT_FEED_COST,
   CAT_MAX_AFFINITY,
@@ -37,7 +37,7 @@ import {
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=168';
+} from './core/catSystem.js?v=169';
 import {
   createDefaultStats,
   nextUid,
@@ -81,8 +81,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=168';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=168';
+} from './core/gameEngine.js?v=169';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=169';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -3619,6 +3619,7 @@ function restoreFromTrashBin(trashUid, restoreAll = true) {
 
 function startHomeSlotDrag(e, slot, fromOverflow = false) {
   if (isPostModalClickThrough()) return;
+  dismissActiveCatPopover();
   if (e.button !== undefined && e.button !== 0) return;
   if (e.isPrimary === false) return;
   if (activeHomeDragAbort) {
@@ -3999,7 +4000,9 @@ export function render() {
     scrollMemory.lastSiteId &&
     scrollMemory.lastSiteId !== state.currentSiteId
   );
-  if (screenChanged || siteChanged) {
+  const curDayPhase = `${state.day || 1}_${state.phase || 'morning'}`;
+  const dayPhaseChanged = !!(scrollMemory.lastDayPhase && scrollMemory.lastDayPhase !== curDayPhase);
+  if (screenChanged || siteChanged || dayPhaseChanged) {
     clearToasts();
     clearAllCatTransientUi();
   }
@@ -4035,6 +4038,7 @@ export function render() {
   }
   scrollMemory.lastScreen = state.screen;
   scrollMemory.lastSiteId = state.screen === 'junkyard' ? state.currentSiteId : null;
+  scrollMemory.lastDayPhase = `${state.day || 1}_${state.phase || 'morning'}`;
 
   const nextModalType = ui.modal ? ui.modal.type : null;
   const isFreshModalEnter = !!(nextModalType && nextModalType !== lastRenderedModalType);
@@ -4955,7 +4959,8 @@ function renderJunkyardScreen() {
   layer.appendChild(bagWrap);
 
   // Exclusive Resident Neighborhood Cats for This Scavenging Site (2 per site, 0 overlap, 4-pose interactive!)
-  const groundBotPx = dynamicGroundTop + GROUND_ROWS * cellPx + (pageCount > 1 ? 22 : 2);
+  const groundGridBotPx = dynamicGroundTop + GROUND_ROWS * cellPx + 2;
+  const groundBotPx = groundGridBotPx + (pageCount > 1 ? 20 : 0);
   const bagVisTopPx = Math.round(dynamicBagTop + spriteTop);
   mountSceneCats(layer, 'junkyard', {
     siteId: loc.id,
@@ -4964,6 +4969,7 @@ function renderJunkyardScreen() {
     skyPad: m.skyPad,
     hasEventStrip: !!(activeSiteEvEntry && activeSiteEvEntry.loc.id === loc.id),
     dynamicGroundTop,
+    groundGridBot: groundGridBotPx,
     groundBot: groundBotPx,
     dynamicBagTop,
     bagVisTop: bagVisTopPx,
@@ -7989,9 +7995,43 @@ function triggerCatPoseOverride(catId, pose, animKind, durationMs = 2800) {
         wrap.dataset.curHeight = String(idleH);
         wrap.classList.remove('anim-cat-nuzzle', 'anim-cat-belly-soft', 'anim-cat-feed', 'pose-belly', 'pose-walk', 'pose-sit', 'pose-idle2');
         wrap.classList.add(`pose-${idlePose}`);
+        // If B1 popover is still open on this cat, reposition it smoothly so rising head never touches it!
+        if (ui.activeCatId === catId) {
+          const openPop = appRoot?.querySelector(`.cat-action-popover[data-cat-id="${catId}"]`);
+          if (openPop && !openPop.classList.contains('is-below')) {
+            const bottomY = Number(wrap.dataset.bottomY || 240);
+            const popH = Math.ceil(openPop.offsetHeight || 28);
+            const mNow = getStageMetrics();
+            const minTop = mNow.skyPad + (stageWrapper?.classList?.contains('has-event-strip') ? 76 : 46);
+            const nextTop = Math.round(bottomY - idleH - popH - 9);
+            if (nextTop >= minTop) {
+              openPop.style.top = `${nextTop}px`;
+            }
+          }
+        }
       }
     }
   }, durationMs);
+}
+
+function getLogicalObstacleRect(layer, selector) {
+  const el = layer?.querySelector(selector);
+  if (!el) return null;
+  const lr = layer.getBoundingClientRect();
+  const er = el.getBoundingClientRect();
+  if (!lr.width || !er.width || !er.height) return null;
+  const sc = lr.width / 414 || 1;
+  return {
+    l: (er.left - lr.left) / sc,
+    t: (er.top - lr.top) / sc,
+    r: (er.right - lr.left) / sc,
+    b: (er.bottom - lr.top) / sc,
+  };
+}
+
+function rectsOverlapPx(a, b, pad = 0) {
+  if (!a || !b) return false;
+  return a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
 }
 
 function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, badgeText = '') {
@@ -8008,14 +8048,54 @@ function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, badgeText
   b.className = 'cat-reaction-bubble';
   b.dataset.catId = catId;
   b.innerHTML = `${badgeText ? `<div class="cat-react-badge">${badgeText}</div>` : ''}<div>${text}</div>`;
-  const clampedX = Math.max(116, Math.min(298, cx));
-  const m = getStageMetrics();
-  const hasEvStrip = stageWrapper?.classList?.contains('has-event-strip');
-  const placeBelow = topY < m.skyPad + (hasEvStrip ? 156 : 132);
-  b.style.left = `${Math.round(clampedX)}px`;
-  b.style.top = placeBelow ? `${Math.round(bottomY + 8)}px` : `${Math.round(topY - 10)}px`;
-  if (placeBelow) b.classList.add('is-below');
+  b.style.left = '207px';
+  b.style.top = '120px';
   layer.appendChild(b);
+
+  // Measure real untransformed width/height for razor-accurate edge & obstacle clamping!
+  const bw = Math.ceil(b.offsetWidth || 180);
+  const bh = Math.ceil(b.offsetHeight || 40);
+  const m = getStageMetrics();
+  const evRect = getLogicalObstacleRect(layer, '.junkyard-event-strip');
+  const hudRect = getLogicalObstacleRect(layer, '.hud-top-row');
+  const minTopY = Math.max(
+    m.skyPad + 52,
+    hudRect ? Math.ceil(hudRect.b + 6) : 0,
+    evRect ? Math.ceil(evRect.b + 6) : 0
+  );
+  let clampedX = Math.max(10 + bw / 2, Math.min(404 - bw / 2, cx));
+  let placeBelow = topY - bh - 10 < minTopY;
+  // Never let below-placed reaction bubble collide with bottom bar or home lower panel!
+  const maxBotY = state.screen === 'junkyard' ? m.stageH - 78 : m.skyPad + 364;
+  if (placeBelow && bottomY + 8 + bh > maxBotY) {
+    placeBelow = false;
+  }
+  let topPx = placeBelow ? Math.round(bottomY + 8) : Math.round(topY - 10);
+
+  // Avoid overlapping NPC Buyer speech bubble on Home Courtyard!
+  const buyerBub = state.screen === 'home' ? getLogicalObstacleRect(layer, '.npc-bubble') : null;
+  if (buyerBub) {
+    const rbTop = placeBelow ? topPx : topPx - bh;
+    const rbRect = { l: clampedX - bw / 2, t: rbTop, r: clampedX + bw / 2, b: rbTop + bh };
+    if (rectsOverlapPx(rbRect, buyerBub, 4)) {
+      if (cx < (buyerBub.l + buyerBub.r) / 2 && buyerBub.l - 6 - bw >= 10) {
+        clampedX = buyerBub.l - 6 - bw / 2;
+      } else if (buyerBub.t - 6 - bh >= m.skyPad + 46) {
+        placeBelow = false;
+        topPx = Math.round(buyerBub.t - 6);
+      } else if (buyerBub.l - 6 - bw >= 10) {
+        clampedX = buyerBub.l - 6 - bw / 2;
+      } else {
+        // Ultra-long 3-line toast: place cleanly below buyer bubble & clear of lower panel
+        placeBelow = true;
+        topPx = Math.min(maxBotY - bh, Math.round(buyerBub.b + 6));
+      }
+    }
+  }
+
+  b.style.left = `${Math.round(clampedX)}px`;
+  b.style.top = `${topPx}px`;
+  if (placeBelow) b.classList.add('is-below');
 
   const entry = { text, timerId: null };
   ui.catReactions[catId] = entry;
@@ -8123,16 +8203,39 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
   const bottomY = Number(wrapEl.dataset.bottomY || 240);
   const curH = Number(wrapEl.dataset.curHeight || 54);
   const m = getStageMetrics();
-  const leftPx = Math.max(10, Math.min(414 - popW - 10, Math.round(cx - popW / 2)));
-  const minTop = m.skyPad + (layout?.hasEventStrip ? 76 : 46);
-  const placeBelow = bottomY - curH - popH - 10 < minTop;
-  pop.style.left = `${leftPx}px`;
-  if (placeBelow) {
-    pop.style.top = `${Math.round(bottomY + 8)}px`;
-    pop.classList.add('is-below');
-  } else {
-    pop.style.top = `${Math.round(bottomY - curH - popH - 9)}px`;
+  let leftPx = Math.max(10, Math.min(414 - popW - 10, Math.round(cx - popW / 2)));
+  const evRect = getLogicalObstacleRect(layer, '.junkyard-event-strip');
+  const hudRect = getLogicalObstacleRect(layer, '.hud-top-row');
+  const minTop = Math.max(
+    m.skyPad + 46,
+    hudRect ? Math.ceil(hudRect.b + 5) : 0,
+    evRect ? Math.ceil(evRect.b + 5) : 0
+  );
+  let placeBelow = bottomY - curH - popH - 10 < minTop;
+  let topPx = placeBelow ? Math.round(bottomY + 8) : Math.round(bottomY - curH - popH - 9);
+
+  // On Home Courtyard, keep B1 bubble 100% clear of the NPC Buyer speech bubble (废品回收员)!
+  if (sceneKind === 'home' && layout?.buyerHere) {
+    const buyerBub = getLogicalObstacleRect(layer, '.npc-bubble');
+    if (buyerBub) {
+      const popRect = { l: leftPx, t: topPx, r: leftPx + popW, b: topPx + popH };
+      if (rectsOverlapPx(popRect, buyerBub, 3)) {
+        const buyerMid = (buyerBub.l + buyerBub.r) / 2;
+        if (cx < buyerMid && buyerBub.l - 6 - popW >= 10) {
+          // Shift cleanly left of buyer speech bubble (e.g., home_wall_left)
+          leftPx = Math.round(buyerBub.l - 6 - popW);
+        } else if (buyerBub.t - 6 - popH >= minTop) {
+          // Lift cleanly above buyer speech bubble into open sky (e.g., home_pillar_right)
+          placeBelow = false;
+          topPx = Math.round(buyerBub.t - 6 - popH);
+        }
+      }
+    }
   }
+
+  pop.style.left = `${leftPx}px`;
+  pop.style.top = `${topPx}px`;
+  if (placeBelow) pop.classList.add('is-below');
   const arrowOffset = Math.max(14, Math.min(popW - 14, Math.round(cx - leftPx)));
   pop.style.setProperty('--pop-arrow-x', `${arrowOffset}px`);
 
@@ -8145,10 +8248,10 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
     saveState();
     playSfx('cat_purr');
 
-    // Terrain-safe natural reaction: NEVER flip belly-up on high walls/pillars/ledges!
-    // Belly-up ONLY on clean wide ground once familiar (>=3); otherwise warm grounded nuzzle!
-    const isHighLedge = perch.layer === 'wall';
-    const allowBelly = !isHighLedge && res.isFamiliar;
+    // Terrain-safe natural reaction: NEVER flip belly-up on walls/pillars OR tight bag-flanking corners!
+    // Belly-up ONLY on wide clean open ground once familiar (>=3); otherwise warm grounded nuzzle!
+    const isTightSpot = perch.layer === 'wall' || perch.narrow || perch.kind === 'lower_corner';
+    const allowBelly = !isTightSpot && res.isFamiliar;
     const nextPose = allowBelly ? 'belly' : wrapEl.dataset.idlePose || 'sit';
     const animKind = allowBelly ? 'belly' : 'nuzzle';
     const animCls = allowBelly ? 'anim-cat-belly-soft' : 'anim-cat-nuzzle';
@@ -8179,8 +8282,8 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
     if (moneyPill) {
       moneyPill.innerHTML = renderHudMoneyHtml(state.money);
     }
-    // Crisp grateful reaction (joyful light hop + hearts + +1♥, stays grounded without awkward fake eating frames!)
-    const reactPose = perch.layer === 'wall' ? 'sit' : wrapEl.dataset.idlePose === 'idle2' ? 'sit' : wrapEl.dataset.idlePose || 'sit';
+    // Always settle into crisp sitting posture for a cute joyful bounce-hop (never hops frozen mid-stride in walk!)
+    const reactPose = 'sit';
     triggerCatPoseOverride(catDef.id, reactPose, 'feed', 2000);
     applyInPlaceCatPose(wrapEl, catDef, reactPose, 'anim-cat-feed', perch, sceneKind, layout);
     spawnCatFloatParticles(wrapEl, 'feed', res.gainedAffinity ? getCatAffinityTone(res.affinity) : '');
@@ -8247,11 +8350,18 @@ function mountSceneCats(layer, sceneKind, layout) {
         : perchPool;
     for (const cand of orderedCandidates) {
       if (reservedPerchIds.has(cand.id)) continue;
-      const cBox = resolvePerchLayout(sceneKind, cand, item.catDef, item.activePose, layout, 0);
+      // Never carry a wide belly/walk pose onto a wall ledge or tight bag-flanking lower corner!
+      const safePose =
+        (cand.layer === 'wall' || cand.narrow || cand.kind === 'lower_corner') &&
+        (item.activePose === 'belly' || item.activePose === 'walk')
+          ? 'sit'
+          : item.activePose;
+      const cBox = resolvePerchLayout(sceneKind, cand, item.catDef, safePose, layout, 0);
       if (cBox && isClearOfPlaced(cBox.x, cBox.bottomY)) {
         reservedPerchIds.add(cand.id);
         placedPoints.push({ x: cBox.x, y: cBox.bottomY });
         item.perch = cand;
+        item.activePose = safePose;
         item.box = cBox;
         break;
       }
@@ -8298,9 +8408,10 @@ function mountSceneCats(layer, sceneKind, layout) {
           ? (WARM_GIFT_BY_ID[ent.gift.warmGiftId] || WARM_GIFT_BY_ID[ent.gift.keepsakeId] || CAT_WARM_GIFTS[0])?.icon
           : ITEMS[ent.gift.itemId]?.sprite3d) || CAT_WARM_GIFTS[0]?.icon || '';
       const parcelSide = box.x > 210 ? 'is-left' : 'is-right';
+      const liftAboveBuyer = sceneKind === 'home' && layout?.buyerHere && perch.id === 'home_pillar_right';
       const calloutAlign =
         box.x > 318
-          ? 'align-right'
+          ? `align-right${liftAboveBuyer ? ' lift-above-buyer' : ''}`
           : box.x < 96
             ? 'align-left'
             : sceneKind === 'home' && layout?.buyerHere && perch.layer === 'wall' && box.x > 165 && box.x < 245
@@ -8530,6 +8641,7 @@ function renderCatFriendsHandbookTab(body, card) {
 if (typeof window !== 'undefined' && IS_DEV_MODE) {
   window.__TK_CAT_QA__ = {
     getState: () => state,
+    rerender: () => render(),
     setScreenSite: (siteId, { level = 10, containerTier = 4, money = 50, forceBoth = true } = {}) => {
       state.level = level;
       state.containerTier = containerTier;
@@ -8553,7 +8665,8 @@ if (typeof window !== 'undefined' && IS_DEV_MODE) {
       const bagVisTop = Math.round(dynamicBagTop - cont.calib.iy * scale);
       const layout = {
         siteId, stageW: 414, stageH: m.stageH, skyPad: m.skyPad, hasEventStrip: false,
-        dynamicGroundTop, groundBot: dynamicGroundTop + GROUND_ROWS * cellPx + 2,
+        dynamicGroundTop, groundGridBot: dynamicGroundTop + GROUND_ROWS * cellPx + 2,
+        groundBot: dynamicGroundTop + GROUND_ROWS * cellPx + 2,
         dynamicBagTop, bagVisTop, containerTier: cont.tier || 1,
       };
       const valid = perches.filter((p) => resolvePerchLayout('junkyard', p, cats[0], 'sit', layout, 0) !== null);
