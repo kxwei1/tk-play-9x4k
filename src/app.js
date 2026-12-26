@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=179';
+} from './core/gameConfig.js?v=180';
 import {
   CAT_FEED_COST,
   CAT_MAX_AFFINITY,
@@ -37,14 +37,14 @@ import {
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=179';
+} from './core/catSystem.js?v=180';
 import {
   prewarmCatAnimator,
   mountLivingCatCanvas,
   triggerCatLivingReaction,
   clearAllCatAnimReactions,
-} from './core/catAnimator.js?v=179';
-import { CAT_RIG_DATA } from './core/catRigData.js?v=179';
+} from './core/catAnimator.js?v=180';
+import { CAT_RIG_DATA } from './core/catRigData.js?v=180';
 import {
   createDefaultStats,
   nextUid,
@@ -90,8 +90,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=179';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=179';
+} from './core/gameEngine.js?v=180';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=180';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -8229,21 +8229,17 @@ function triggerCatPoseOverride(catId, pose, animKind, durationMs = 2800) {
         wrap.dataset.curFlip = idleFlip ? '1' : '0';
         wrap.classList.remove('anim-cat-nuzzle', 'anim-cat-belly-soft', 'anim-cat-feed', 'pose-belly', 'pose-walk', 'pose-sit', 'pose-idle2');
         wrap.classList.add(`pose-${idlePose}`);
-        // If floating orbs are still open on this cat, recenter cleanly over its restored idle head!
+        // If floating orbs are still open on this cat, recenter cleanly ABOVE its restored idle head!
         if (ui.activeCatId === catId) {
           const openPop = appRoot?.querySelector(`.cat-action-popover[data-cat-id="${catId}"]`);
-          if (openPop && !openPop.classList.contains('is-below')) {
+          if (openPop) {
             const hp = getCatHeadPointPx(wrap, catId);
             const popW = Math.ceil(openPop.offsetWidth || 84);
             const popH = Math.ceil(openPop.offsetHeight || 31);
-            const mNow = getStageMetrics();
-            const minTop = mNow.skyPad + (stageWrapper?.classList?.contains('has-event-strip') ? 76 : 46);
             const nextLeft = Math.max(8, Math.min(414 - popW - 8, Math.round(hp.headX - popW / 2)));
-            const nextTop = Math.round(hp.headTopY - popH - 6);
+            const nextTop = Math.max(4, Math.round(hp.headTopY - popH - 5));
             openPop.style.left = `${nextLeft}px`;
-            if (nextTop >= minTop) {
-              openPop.style.top = `${nextTop}px`;
-            }
+            openPop.style.top = `${nextTop}px`;
           }
         }
       }
@@ -8539,21 +8535,12 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
   const popH = Math.ceil(pop.offsetHeight || (met ? 31 : 26));
   const hp = getCatHeadPointPx(wrapEl, catDef.id);
   const cx = hp.headX;
-  const bottomY = hp.bottomY;
   const headTopY = hp.headTopY;
-  const m = getStageMetrics();
+  // STRICTLY keep floating action orbs ABOVE the cat's head on ALL 45 perches (NEVER flip below paws!)
   let leftPx = Math.max(8, Math.min(414 - popW - 8, Math.round(cx - popW / 2)));
-  const evRect = getLogicalObstacleRect(layer, '.junkyard-event-strip');
-  const hudRect = getLogicalObstacleRect(layer, '.hud-top-row');
-  const minTop = Math.max(
-    m.skyPad + 46,
-    hudRect ? Math.ceil(hudRect.b + 5) : 0,
-    evRect ? Math.ceil(evRect.b + 5) : 0
-  );
-  let placeBelow = headTopY - popH - 6 < minTop;
-  let topPx = placeBelow ? Math.round(bottomY + 6) : Math.round(headTopY - popH - 6);
+  let topPx = Math.max(4, Math.round(headTopY - popH - 5));
 
-  // On Home Courtyard, keep floating orbs 100% clear of the NPC Buyer speech bubble (废品回收员)!
+  // On Home Courtyard, keep floating orbs clear of the NPC Buyer speech bubble while staying ABOVE the cat!
   if (sceneKind === 'home' && layout?.buyerHere) {
     const buyerBub = getLogicalObstacleRect(layer, '.npc-bubble');
     if (buyerBub) {
@@ -8562,8 +8549,7 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
         const buyerMid = (buyerBub.l + buyerBub.r) / 2;
         if (cx < buyerMid && buyerBub.l - 6 - popW >= 8) {
           leftPx = Math.round(buyerBub.l - 6 - popW);
-        } else if (buyerBub.t - 6 - popH >= minTop) {
-          placeBelow = false;
+        } else if (buyerBub.t - 6 - popH >= 4) {
           topPx = Math.round(buyerBub.t - 6 - popH);
         }
       }
@@ -8572,7 +8558,6 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
 
   pop.style.left = `${leftPx}px`;
   pop.style.top = `${topPx}px`;
-  if (placeBelow) pop.classList.add('is-below');
 
   pop.querySelector('#btn-cat-pet').onclick = (ev) => {
     ev.stopPropagation();
