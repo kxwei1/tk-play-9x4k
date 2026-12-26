@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=175';
+} from './core/gameConfig.js?v=176';
 import {
   CAT_FEED_COST,
   CAT_MAX_AFFINITY,
@@ -37,13 +37,13 @@ import {
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=175';
+} from './core/catSystem.js?v=176';
 import {
   prewarmCatAnimator,
   mountLivingCatCanvas,
   triggerCatLivingReaction,
   clearAllCatAnimReactions,
-} from './core/catAnimator.js?v=175';
+} from './core/catAnimator.js?v=176';
 import {
   createDefaultStats,
   nextUid,
@@ -89,8 +89,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=175';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=175';
+} from './core/gameEngine.js?v=176';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=176';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -8418,15 +8418,20 @@ function mountSceneCats(layer, sceneKind, layout) {
       delete ui.catPoseOverrides[catDef.id];
     }
     const ov = ent.gift ? null : ui.catPoseOverrides[catDef.id];
-    const activePose = ent.gift ? 'sit' : ov?.pose || idlePose;
+    let activePose = ent.gift ? 'sit' : ov?.pose || idlePose;
     const jitter = Number(ent.jitter || 0);
     const origPerch = perchPool.find((p) => p.id === ent.perchId) || null;
     if (origPerch && !reservedPerchIds.has(origPerch.id)) {
-      const box = resolvePerchLayout(sceneKind, origPerch, catDef, activePose, layout, jitter);
+      if (origPerch.narrow && activePose !== 'sit') activePose = 'sit';
+      let box = resolvePerchLayout(sceneKind, origPerch, catDef, activePose, layout, jitter);
+      if (!box && activePose !== 'sit') {
+        activePose = 'sit';
+        box = resolvePerchLayout(sceneKind, origPerch, catDef, 'sit', layout, jitter);
+      }
       if (box && isClearOfPlaced(box.x, box.bottomY)) {
         reservedPerchIds.add(origPerch.id);
         placedPoints.push({ x: box.x, y: box.bottomY });
-        return { ent, catDef, idlePose, ov, activePose, jitter, perch: origPerch, box };
+        return { ent, catDef, idlePose: activePose === 'sit' && origPerch.narrow ? 'sit' : idlePose, ov, activePose, jitter, perch: origPerch, box };
       }
     }
     return { ent, catDef, idlePose, ov, activePose, jitter: 0, perch: null, box: null };
@@ -8443,18 +8448,24 @@ function mountSceneCats(layer, sceneKind, layout) {
         : perchPool;
     for (const cand of orderedCandidates) {
       if (reservedPerchIds.has(cand.id)) continue;
-      // Never carry a wide belly/walk pose onto a wall ledge or tight bag-flanking lower corner!
-      const safePose =
-        (cand.layer === 'wall' || cand.narrow || cand.kind === 'lower_corner') &&
-        (item.activePose === 'belly' || item.activePose === 'walk')
+      // Never carry a wide belly/walk/loaf pose onto a narrow pillar cap or tight bag-flanking corner!
+      let safePose = cand.narrow
+        ? 'sit'
+        : (cand.layer === 'wall' || cand.kind === 'lower_corner') &&
+            (item.activePose === 'belly' || item.activePose === 'walk')
           ? 'sit'
           : item.activePose;
-      const cBox = resolvePerchLayout(sceneKind, cand, item.catDef, safePose, layout, 0);
+      let cBox = resolvePerchLayout(sceneKind, cand, item.catDef, safePose, layout, 0);
+      if (!cBox && safePose !== 'sit') {
+        safePose = 'sit';
+        cBox = resolvePerchLayout(sceneKind, cand, item.catDef, 'sit', layout, 0);
+      }
       if (cBox && isClearOfPlaced(cBox.x, cBox.bottomY)) {
         reservedPerchIds.add(cand.id);
         placedPoints.push({ x: cBox.x, y: cBox.bottomY });
         item.perch = cand;
         item.activePose = safePose;
+        if (cand.narrow || safePose !== item.idlePose) item.idlePose = safePose;
         item.box = cBox;
         break;
       }

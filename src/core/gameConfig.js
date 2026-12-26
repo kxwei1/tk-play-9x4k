@@ -1,7 +1,7 @@
 // Master Configuration for 《垃圾大王》 (Unified 10-Site Big Map + Lv.1~Lv.10 Progression + Real-World Value Ladder + Wealth Titles & Achievements)
 // Asset cache-buster version (kept in sync with index.html & sw.js)
-export const ASSET_VER = '?v=175';
-export const APP_VERSION_LABEL = 'v1.6.15';
+export const ASSET_VER = '?v=176';
+export const APP_VERSION_LABEL = 'v1.6.16';
 
 export const CATEGORIES = {
   paper: { id: 'paper', name: '废纸', short: '纸', color: '#d89b48' },
@@ -319,8 +319,8 @@ export const CONTAINERS = [
     cols: 8,
     rows: 6,
     cellPx: 27,
-    bagTop: 460,
-    groundTop: 220,
+    bagTop: 462,
+    groundTop: 252,
     price: 4700,
     tradeIn: 800,
     sprite: `assets/container_highrail_etrike.png${ASSET_VER}`,

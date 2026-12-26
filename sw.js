@@ -2,20 +2,20 @@
 // 策略：
 // 1. HTML 导航请求走“网络优先、断网回落缓存”，确保发版即时更新；
 // 2. 带版本指纹 (?v=...) 的图片/脚本/样式与本地字体走“缓存优先、未命中写缓存”，减少移动端流量消耗与加载延迟。
-const CACHE_NAME = 'trash-king-v175';
+const CACHE_NAME = 'trash-king-v176';
 const CORE_URLS = [
   './',
   './index.html',
-  './manifest.webmanifest?v=175',
-  './assets/icons/favicon.ico?v=175',
-  './assets/icons/icon-32.png?v=175',
-  './assets/icons/icon-64.png?v=175',
-  './assets/icons/icon-144.png?v=175',
-  './assets/icons/icon-180.png?v=175',
-  './assets/icons/icon-192.png?v=175',
-  './assets/icons/icon-256.png?v=175',
-  './assets/icons/icon-512.png?v=175',
-  './assets/icons/icon-1024.png?v=175',
+  './manifest.webmanifest?v=176',
+  './assets/icons/favicon.ico?v=176',
+  './assets/icons/icon-32.png?v=176',
+  './assets/icons/icon-64.png?v=176',
+  './assets/icons/icon-144.png?v=176',
+  './assets/icons/icon-180.png?v=176',
+  './assets/icons/icon-192.png?v=176',
+  './assets/icons/icon-256.png?v=176',
+  './assets/icons/icon-512.png?v=176',
+  './assets/icons/icon-1024.png?v=176',
 ];
 
 self.addEventListener('install', (event) => {
