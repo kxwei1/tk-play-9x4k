@@ -6,7 +6,7 @@
 // 4. Smooth in-place happy eating (ZERO jarring stand-up pose teleport!) & smooth cross-dissolve belly rolls
 // 5. Automatic Canvas 2D strip-breathing fallback if WebGL is unavailable, plus zero-CPU pause when hidden/empty
 
-import { CAT_RIG_DATA } from './catRigData.js?v=176';
+import { CAT_RIG_DATA } from './catRigData.js?v=177';
 
 const GRID_N = 14; // 14x14 smooth vertex mesh (196 verts, 392 tris -> ~0.05ms GPU!)
 const PAD_X_CSS = 12; // Invisible animation headroom around tight visual box (zero clipping on tail wag!)

@@ -7,8 +7,8 @@
 // - Chronological 《深宫曲》-style per-cat memory log (相伴记事)
 // - Strictly ZERO garbage-pile / floating perches across all 11 scenes (solid ledges + multi-zone clean ground)
 
-import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=176';
-import { CAT_RIG_DATA } from './catRigData.js?v=176';
+import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=177';
+import { CAT_RIG_DATA } from './catRigData.js?v=177';
 
 export const CAT_FEED_COST = 1; // Strictly fixed ¥1 dried fish — NEVER scales with level!
 export const CAT_MAX_AFFINITY = 10;
@@ -337,7 +337,7 @@ export function isCatSystemUnlocked(state) {
 }
 
 // ============================================================================
-// Hand-Curated Grounded Perches Across ALL 11 Scenes (v1.6.16 1px Ruler-Calibrated Edition)
+// Hand-Curated Grounded Perches Across ALL 11 Scenes (v1.6.17 1px Ruler-Calibrated Edition)
 // IRON RULES:
 // 1. EVERY architectural ledge & ground spot declares its EXACT measured solid support [supportMinU, supportMaxU]
 //    and 1px-measured top surface coordinate from the cleaned background art -> ZERO floating, ZERO overhang!
@@ -355,8 +355,6 @@ export const HOME_PERCHES = [
   { id: 'home_yard_center', u: 0.420, v: 0.458, layer: 'ground', scale: 0.92, narrow: false, jitterX: 8, safeWithBuyer: true, safeWithOverflow: true },
   // Clean open courtyard flagstones — inside gate (avoided when buyer or compact overflow active)
   { id: 'home_gate_front', u: 0.640, v: 0.474, layer: 'ground', scale: 0.92, narrow: false, jitterX: 8, safeWithBuyer: false, safeWithOverflow: false },
-  // Right stone gatepost cap (exact stone cap top 0.251..0.258 -> v=0.256 flush, strictly sit-only, 0 trash-bin overlap!)
-  { id: 'home_gate_pillar_r', u: 0.808, v: 0.256, supportMinU: 0.776, supportMaxU: 0.840, layer: 'wall', scale: 0.72, narrow: true, jitterX: 0, safeWithBuyer: false, safeWithOverflow: true },
 ];
 
 export const SITE_PERCHES = {
@@ -369,9 +367,8 @@ export const SITE_PERCHES = {
     { id: 'res_wall_3', u: 0.782, v: 0.190, supportMinU: 0.390, supportMaxU: 0.825, layer: 'wall', scale: 0.86, narrow: false, jitterX: 4 },
     { id: 'res_ground_r', u: 0.826, v: 0.336, supportMinU: 0.768, supportMaxU: 0.905, layer: 'ground', scale: 0.90, narrow: false, jitterX: 4 },
   ],
-  // Lv.2 大学城宿舍 (4 spots): Left brick pillar cap (sit-only!) + notice-board roof + 2 spots strictly ON raised sidewalk above curb!
+  // Lv.2 大学城宿舍 (3 spots): Notice-board roof + 2 spots strictly ON raised sidewalk above curb!
   university: [
-    { id: 'uni_pillar_l', u: 0.148, v: 0.232, supportMinU: 0.120, supportMaxU: 0.175, layer: 'wall', scale: 0.70, narrow: true, jitterX: 0 },
     { id: 'uni_board_roof', u: 0.703, v: 0.225, supportMinU: 0.630, supportMaxU: 0.776, layer: 'wall', scale: 0.80, narrow: false, jitterX: 0 },
     { id: 'uni_board_front', u: 0.688, v: 0.314, supportMinU: 0.615, supportMaxU: 0.772, layer: 'ground', scale: 0.88, narrow: false, jitterX: 6 },
     { id: 'uni_sidewalk_r', u: 0.835, v: 0.314, supportMinU: 0.775, supportMaxU: 0.908, layer: 'ground', scale: 0.88, narrow: false, jitterX: 4 },
