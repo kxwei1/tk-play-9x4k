@@ -6,7 +6,7 @@
 // 4. Smooth in-place happy eating (ZERO jarring stand-up pose teleport!) & smooth cross-dissolve belly rolls
 // 5. Automatic Canvas 2D strip-breathing fallback if WebGL is unavailable, plus zero-CPU pause when hidden/empty
 
-import { CAT_RIG_DATA } from './catRigData.js?v=177';
+import { CAT_RIG_DATA } from './catRigData.js?v=178';
 
 const GRID_N = 14; // 14x14 smooth vertex mesh (196 verts, 392 tris -> ~0.05ms GPU!)
 const PAD_X_CSS = 12; // Invisible animation headroom around tight visual box (zero clipping on tail wag!)
@@ -940,7 +940,7 @@ function renderInstance(inst, now, allowPrune = true) {
   const boxW = Math.max(curDims.w, prevDims.w);
   const boxH = Math.max(curDims.h, prevDims.h);
 
-  // Keep tight visual wrapper box synced with active pose height (so B1 bubble & QA measure exact pixels!)
+  // Keep tight visual wrapper box synced with active pose height & width (so head-centered orbs & QA measure exact pixels!)
   if (inst.boxEl && (inst.lastBoxW !== curDims.w || inst.lastBoxH !== curDims.h)) {
     inst.lastBoxW = curDims.w;
     inst.lastBoxH = curDims.h;
@@ -948,6 +948,7 @@ function renderInstance(inst, now, allowPrune = true) {
     inst.boxEl.style.height = `${curDims.h}px`;
     if (inst.wrapEl) {
       inst.wrapEl.dataset.curHeight = String(curDims.h);
+      inst.wrapEl.dataset.curWidth = String(curDims.w);
     }
   }
 
@@ -996,9 +997,12 @@ function renderInstance(inst, now, allowPrune = true) {
   drawTrackedEyelids(ctx, rig, pose, fx, cDx, cDy, curDims.w, curDims.h, curFlip, curAlpha, curDims.ar);
   drawMicroParticles(ctx, b, now, rig, cDx, cDy, curDims.w, curDims.h, curFlip, fx);
 
-  // Sync semantic pose class onto wrapEl when belly crossfade finishes back to idle!
-  if (inst.wrapEl && inst.lastSyncedPose !== pose) {
+  // Sync semantic pose class & exact live flip onto wrapEl when pose changes!
+  if (inst.wrapEl && (inst.lastSyncedPose !== pose || inst.lastSyncedFlip !== curFlip)) {
     inst.lastSyncedPose = pose;
+    inst.lastSyncedFlip = curFlip;
+    inst.wrapEl.dataset.curPose = pose;
+    inst.wrapEl.dataset.curFlip = curFlip ? '1' : '0';
     inst.wrapEl.classList.remove('pose-sit', 'pose-idle2', 'pose-walk', 'pose-belly');
     inst.wrapEl.classList.add(`pose-${pose}`);
   }

@@ -13,7 +13,7 @@ import {
   PASSIVE_UPGRADES,
   GROUND_COLS,
   GROUND_ROWS,
-} from './core/gameConfig.js?v=177';
+} from './core/gameConfig.js?v=178';
 import {
   CAT_FEED_COST,
   CAT_MAX_AFFINITY,
@@ -37,13 +37,14 @@ import {
   claimCourtyardCatGift,
   getCatDiarySummary,
   getAllCatAssetUrls,
-} from './core/catSystem.js?v=177';
+} from './core/catSystem.js?v=178';
 import {
   prewarmCatAnimator,
   mountLivingCatCanvas,
   triggerCatLivingReaction,
   clearAllCatAnimReactions,
-} from './core/catAnimator.js?v=177';
+} from './core/catAnimator.js?v=178';
+import { CAT_RIG_DATA } from './core/catRigData.js?v=178';
 import {
   createDefaultStats,
   nextUid,
@@ -89,8 +90,8 @@ import {
   commitScratchCardOutcomeToState,
   rollDailyMarket,
   advanceToNextDay,
-} from './core/gameEngine.js?v=177';
-import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=177';
+} from './core/gameEngine.js?v=178';
+import { playSfx, playMaterialPlaceSfx, setSfxMuted, isSfxMuted } from './sfx.js?v=178';
 
 const URL_PARAMS =
   typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -5913,6 +5914,106 @@ function renderModalOverlay() {
     return;
   }
 
+  if (ui.modal.type === 'catProfile') {
+    const { catId } = ui.modal.data || {};
+    const cs = ensureCatState(state);
+    const catDef = CAT_BY_ID[catId];
+    const rec = cs.met[catId];
+    if (!catDef || !rec) {
+      ui.modal = null;
+      return;
+    }
+    backdrop.innerHTML = buildCatProfileCardHtml(catDef, rec, 'btn-close-cat-profile');
+    appRoot.appendChild(backdrop);
+    const closeProf = () => {
+      ui.modal = null;
+      render();
+    };
+    document.getElementById('btn-close-cat-profile').onclick = closeProf;
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) closeProf();
+    };
+    return;
+  }
+
+  if (ui.modal.type === 'catFeedConfirm') {
+    const { catId, siteId = null, idlePose = 'sit' } = ui.modal.data || {};
+    const catDef = CAT_BY_ID[catId];
+    if (!catDef) {
+      ui.modal = null;
+      return;
+    }
+    const met = isCatMet(state, catId);
+    let skipChecked = false;
+    backdrop.innerHTML = `
+      <div class="cat-feed-confirm-card" role="dialog" aria-modal="true" aria-label="确认投喂小鱼干">
+        <div class="cat-confirm-fish-icon">${CAT_ORB_FISH_SVG}</div>
+        <div class="cat-confirm-msg">
+          是否花费 <span class="cat-confirm-price"><span>${CAT_FEED_COST}</span>${HUD_COIN_SVG}</span> 购买小鱼干<br>并投喂给${met ? `「${catDef.name}」` : '这只小猫'}？
+        </div>
+        <button type="button" class="cat-confirm-check" id="btn-cat-skip-confirm" role="checkbox" aria-checked="false">
+          <span class="cat-confirm-chk-box" aria-hidden="true"></span>
+          <span>下次不再提示</span>
+        </button>
+        <div class="cat-confirm-btns">
+          <button type="button" class="cat-confirm-cancel" id="btn-cat-feed-cancel">先不了</button>
+          <button type="button" class="cat-confirm-ok" id="btn-cat-feed-ok">确认投喂</button>
+        </div>
+      </div>
+    `;
+    appRoot.appendChild(backdrop);
+    const closeConfirm = () => {
+      ui.modal = null;
+      render();
+    };
+    const chkBtn = document.getElementById('btn-cat-skip-confirm');
+    chkBtn.onclick = () => {
+      skipChecked = !skipChecked;
+      chkBtn.classList.toggle('is-checked', skipChecked);
+      chkBtn.setAttribute('aria-checked', skipChecked ? 'true' : 'false');
+      playSfx('click');
+    };
+    document.getElementById('btn-cat-feed-cancel').onclick = () => {
+      playSfx('click');
+      closeConfirm();
+    };
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) closeConfirm();
+    };
+    document.getElementById('btn-cat-feed-ok').onclick = () => {
+      const res = feedCatInState(state, catId, siteId);
+      if (res.ok && skipChecked) {
+        ensureCatState(state).skipFeedConfirm = true;
+      }
+      if (res.ok) {
+        saveState();
+        playSfx('cat_meow_happy');
+        triggerCatLivingReaction(catId, 'eat', { idlePose, durationSec: 2.3 });
+        triggerCatPoseOverride(catId, idlePose, 'feed', 2300);
+      } else {
+        playSfx('click');
+      }
+      ui.modal = null;
+      render();
+      const freshWrap = appRoot?.querySelector(`.scene-cat-wrap[data-cat-id="${catId}"]`);
+      if (freshWrap) {
+        if (res.ok) {
+          spawnCatFloatParticles(freshWrap, 'feed', res.gainedAffinity ? getCatAffinityTone(res.affinity) : '');
+          showCatReactionBubble(
+            freshWrap,
+            catId,
+            res.line,
+            res.isNewMet ? 3200 : 2800,
+            res.isNewMet ? { meetName: catDef.name } : null
+          );
+        } else {
+          showCatReactionBubble(freshWrap, catId, res.line, 2200);
+        }
+      }
+    };
+    return;
+  }
+
   if (ui.modal.type === 'confirmBuyerLeave') {
     const { sellableSlots = 0 } = ui.modal.data || {};
     const highCats = Object.keys(CATEGORIES)
@@ -7978,17 +8079,110 @@ if (typeof window !== 'undefined') {
 }
 
 // ============================================================================
-// Neighborhood Cats UI (v1.6.8):
-// - B1 Warm-Cream Minimalist 2D Doodle Micro-Bubble (Line Hand + Blue Doodle Fish / Grey Bone)
-// - Zero UI when idle; Unmet stranger shows icons ONLY; Met shows short Name + Color-Coded X/10
-// - Terrain-Safe Natural Reactions (NO floating belly flip on walls!)
-// - Flat Zero-Nested-Box 猫友 List & 《深宫曲》-Style Chronological 相伴记事 Detail Overlay
+// Neighborhood Cats UI (v1.6.18):
+// - 26px Independent Floating Pastel Orbs (Plan I, ZERO outer capsule box, ZERO ¥1 clutter)
+// - Pixel-accurate per-sprite head-center anchoring across all 80 poses (CAT_RIG_DATA + live flip)
+// - Petting (#2 rosy minimalist heart), Cat-Ear Profile Booklet (met cats), Blue/Pure-Gray Fish
+// - Feed Coin Confirmation Dialog (with "下次不再提示" persistence) & Warm 1-A First-Meet Bubble
+// - Unified 3-A (No-Bio) Detailed Cat Profile Modal shared by Scene & 「猫友」 Handbook
 // ============================================================================
 const CAT_PAW_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="7.4" cy="8.8" r="2.2"/><circle cx="12" cy="6.6" r="2.3"/><circle cx="16.6" cy="8.8" r="2.2"/><circle cx="19.1" cy="13.2" r="1.9"/><circle cx="4.9" cy="13.2" r="1.9"/><path d="M12 11.4c-3.1 0-5.4 2.4-5.4 5.1 0 1.8 1.4 3.1 3.1 3.1 1 0 1.7-.4 2.3-.4s1.3.4 2.3.4c1.7 0 3.1-1.3 3.1-3.1 0-2.7-2.3-5.1-5.4-5.1z"/></svg>`;
 const CAT_HEART_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.6c-.4 0-.8-.1-1.1-.4C6.1 16 3 13 3 9.2 3 6.2 5.3 4 8.2 4c1.6 0 3 .8 3.8 2 .8-1.2 2.2-2 3.8-2 2.9 0 5.2 2.2 5.2 5.2 0 3.8-3.1 6.8-7.9 11-.3.3-.7.4-1.1.4z"/></svg>`;
-const CAT_DOODLE_HAND_SVG = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M20 7.6c0-1.4 1.1-2.5 2.5-2.5.8 0 1.5.4 1.9 1 .4-.6 1.1-1 1.9-1 1.4 0 2.5 1.1 2.5 2.5 0 2-2.1 3.7-4.4 5.4-2.3-1.7-4.4-3.4-4.4-5.4z" fill="#ff9eb0" stroke="#e45c76" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.2 20.4c1.9-3.1 5.2-4.6 9.5-4.6h4.9c1.5 0 2.6 1 2.6 2.3 0 1.2-1 2.2-2.4 2.2h-4.6" stroke="#de6f54" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.2 20.4c1 2.7 3.6 4.4 7 4.4h4.3c1.6 0 2.9-1 2.9-2.3 0-1.1-.8-2-2.1-2.2" fill="#ffebe2" stroke="#de6f54" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const CAT_DOODLE_FISH_SVG = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M10.5 16c2.7-5.1 9.3-6.6 14.6-3.2 1.2.8 2 1.9 2.3 3.2-.3 1.3-1.1 2.4-2.3 3.2-5.3 3.4-11.9 1.9-14.6-3.2z" fill="#d9f0ff" stroke="#3693d1" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 16l-5-4.3c-.4 2.8-.4 5.8 0 8.6l5-4.3z" fill="#b7e2ff" stroke="#3693d1" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.3" cy="15.1" r="1.55" fill="#2775ac"/><path d="M16.2 13.7c-.8 1.4-.8 3.2 0 4.6" stroke="#6bb7e8" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-const CAT_DOODLE_BONE_SVG = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8.5 16h13.5" stroke="#999288" stroke-width="2.2" stroke-linecap="round"/><path d="M8.5 16l-3.8-3.5M8.5 16l-3.8 3.5" stroke="#999288" stroke-width="2.2" stroke-linecap="round"/><path d="M13 12.2v7.6M16.8 11.5v9M20.4 12.8v6.4" stroke="#999288" stroke-width="2" stroke-linecap="round"/><path d="M22 16l4.4-3.6c1.1 2.2 1.1 5 0 7.2L22 16z" fill="#e5e0d8" stroke="#999288" stroke-width="2.1" stroke-linejoin="round"/></svg>`;
+const CAT_ORB_PET_SVG = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19.8C12 19.8 4.2 15 4.2 9.4C4.2 6.5 6.4 4.5 9 4.5C10.5 4.5 11.5 5.3 12 6.4C12.5 5.3 13.5 4.5 15 4.5C17.6 4.5 19.8 6.5 19.8 9.4C19.8 15 12 19.8 12 19.8Z" fill="#ff98a4" stroke="#b85364" stroke-width="1.45" stroke-linejoin="round"/><path d="M7.5 8.8C7.6 7.6 8.5 6.8 9.7 6.8" stroke="#fff4f6" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+const CAT_ORB_PROFILE_SVG = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7.2L7.3 4.5L9.4 6.5H14.6L16.7 4.5L19 7.2V17.2C19 18.5 17.9 19.5 16.6 19.5H7.4C6.1 19.5 5 18.5 5 17.2V7.2Z" fill="#ffeec7" stroke="#966832" stroke-width="1.55" stroke-linejoin="round"/><circle cx="9.6" cy="11.4" r="1.15" fill="#8a5c28"/><circle cx="14.4" cy="11.4" r="1.15" fill="#8a5c28"/><path d="M10.7 13.6C11.3 14.2 12.7 14.2 13.3 13.6" stroke="#966832" stroke-width="1.35" stroke-linecap="round"/><path d="M8.6 16.5H15.4" stroke="#b98a4e" stroke-width="1.35" stroke-linecap="round"/></svg>`;
+const CAT_ORB_FISH_SVG = `<svg viewBox="0 0 26 18" fill="none" aria-hidden="true"><path d="M2.2 9C5.2 4.2 12 3.2 18.4 6.8L23.5 3.6V14.4L18.4 11.2C12 14.8 5.2 13.8 2.2 9Z" fill="#a8d8f8" stroke="#3c75a6" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.4" cy="8.2" r="1.3" fill="#2d5a82"/><path d="M12.2 6.6C11.5 8 11.5 10 12.2 11.4" stroke="#3c75a6" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+const CAT_ORB_FISH_GRAY_SVG = `<svg viewBox="0 0 26 18" fill="none" aria-hidden="true"><path d="M2.2 9C5.2 4.2 12 3.2 18.4 6.8L23.5 3.6V14.4L18.4 11.2C12 14.8 5.2 13.8 2.2 9Z" fill="#dcdfe4" stroke="#8a919b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.4" cy="8.2" r="1.3" fill="#777e88"/><path d="M12.2 6.6C11.5 8 11.5 10 12.2 11.4" stroke="#8a919b" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+const CAT_LOC_PIN_SVG = `<svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 12.5C7 12.5 11 9.1 11 5.8C11 3.5 9.2 1.8 7 1.8C4.8 1.8 3 3.5 3 5.8C3 9.1 7 12.5 7 12.5Z" stroke="#a1825e" stroke-width="1.4"/><circle cx="7" cy="5.7" r="1.4" fill="#a1825e"/></svg>`;
+const CAT_TRAIT_PAW_SVG = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="4.3" cy="6.2" r="1.5"/><circle cx="8" cy="4.7" r="1.6"/><circle cx="11.7" cy="6.2" r="1.5"/><path d="M4.6 11.4C4.6 9.5 6.2 8.2 8 8.2C9.8 8.2 11.4 9.5 11.4 11.4C11.4 12.6 10.4 13.3 9.3 13.1C8.7 13 8.4 12.8 8 12.8C7.6 12.8 7.3 13 6.7 13.1C5.6 13.3 4.6 12.6 4.6 11.4Z"/></svg>`;
+
+function getCatHeadPointPx(wrapEl, catId) {
+  const cx = Number(wrapEl?.dataset.cx || 207);
+  const bottomY = Number(wrapEl?.dataset.bottomY || 240);
+  const curH = Number(wrapEl?.dataset.curHeight || 54);
+  const pose = wrapEl?.dataset.curPose || wrapEl?.dataset.idlePose || 'sit';
+  const flipped = wrapEl?.dataset.curFlip === '1';
+  const rig = CAT_RIG_DATA[catId]?.[pose] || CAT_RIG_DATA[catId]?.sit;
+  const boxEl = wrapEl?.querySelector('.scene-cat-img');
+  const fbImg = wrapEl?.querySelector('.scene-cat-fallback-img');
+  let curW = Number(wrapEl?.dataset.curWidth || 0);
+  if (!curW && boxEl?.offsetWidth) curW = boxEl.offsetWidth;
+  if (!curW && fbImg?.naturalWidth && fbImg?.naturalHeight) {
+    curW = Math.round(curH * (fbImg.naturalWidth / fbImg.naturalHeight));
+  }
+  if (!curW) curW = Math.round(curH * (pose === 'sit' ? 0.80 : 1.42));
+  let headU = 0.5;
+  let headTopV = 0.02;
+  if (rig) {
+    const earMidU = rig.eL && rig.eR ? (rig.eL[0] + rig.eR[0]) * 0.5 : rig.hc ? rig.hc[0] : 0.5;
+    headU = pose === 'belly' && rig.hc ? rig.hc[0] : earMidU;
+    headTopV = rig.eL && rig.eR ? Math.min(rig.eL[1], rig.eR[1]) : 0.02;
+  }
+  const visualU = flipped ? 1 - headU : headU;
+  const headX = Math.round(cx + (visualU - 0.5) * curW);
+  const headTopY = Math.round(bottomY - curH + headTopV * curH);
+  return { headX, headTopY, cx, bottomY, curH, curW };
+}
+
+function buildCatProfileCardHtml(catDef, rec, closeBtnId = 'btn-close-cat-detail') {
+  const loc = LOCATIONS.find((l) => l.id === catDef.siteId) || LOCATIONS[0];
+  const aff = Math.max(0, Math.min(CAT_MAX_AFFINITY, rec.affinity || 0));
+  const tone = getCatAffinityTone(aff);
+  const pct = Math.round((aff / CAT_MAX_AFFINITY) * 100);
+  const logs = Array.isArray(rec.logs) ? rec.logs : [];
+  const isGirl = catDef.gender === 'female';
+  const genderLabel = isGirl ? '♀ 女孩' : '♂ 男孩';
+  const ageLabel = `${catDef.age || 2}岁`;
+  const traitLabel = catDef.trait || '开朗活泼';
+
+  const logsHtml = logs
+    .map((lg) => {
+      const isGift = lg.kind === 'gift_warm' || lg.kind === 'gift_item';
+      const isMile = lg.kind === 'familiar';
+      const dayStr = `第${lg.day}天${lg.tod ? ` ${lg.tod}` : ''}`;
+      return `
+        <div class="cat-prof-log-row ${isGift ? 'is-gift' : isMile ? 'is-mile' : ''}">
+          <span class="cat-prof-day">${dayStr}</span>
+          ${lg.icon ? `<img draggable="false" class="cat-prof-gift-ico" src="${lg.icon}" alt="" />` : ''}
+          <span class="cat-prof-log-txt">${lg.text}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="cat-prof-card" role="dialog" aria-modal="true" aria-label="${catDef.name}详细资料">
+      <button type="button" class="cat-prof-close" id="${closeBtnId}" title="关闭" aria-label="关闭">${SB_ICONS.closeX}</button>
+      <div class="cat-prof-top">
+        <div class="cat-prof-left">
+          <img draggable="false" class="cat-prof-photo" src="${catDef.sprites.sit}" alt="${catDef.name}" />
+          <div class="cat-prof-loc">${CAT_LOC_PIN_SVG}<span>${loc.name}</span></div>
+        </div>
+        <div class="cat-prof-right">
+          <div class="cat-prof-name-row">
+            <span class="cat-prof-name">${catDef.name}</span>
+            <span class="cat-prof-aff cat-aff-${tone}">${CAT_HEART_SVG}<span>${aff} / ${CAT_MAX_AFFINITY}</span></span>
+          </div>
+          <div class="cat-prof-track"><i class="cat-aff-bg-${tone}" style="width:${pct}%;"></i></div>
+          <div class="cat-prof-facts">
+            <span class="${isGirl ? 'is-girl' : 'is-boy'}">${genderLabel}</span>
+            <span class="cat-prof-dot">·</span>
+            <span>${ageLabel}</span>
+            <span class="cat-prof-dot">·</span>
+            <span class="is-neutered">已绝育</span>
+          </div>
+          <div class="cat-prof-trait">${CAT_TRAIT_PAW_SVG}<span>${traitLabel}</span></div>
+        </div>
+      </div>
+      <div class="cat-prof-dashed"></div>
+      <div class="cat-prof-sec-title">相伴记事</div>
+      <div class="cat-prof-scroll">
+        <div class="cat-prof-logs">
+          ${logsHtml || `<div class="cat-prof-log-empty">第${rec.metDay}天在${loc.name}初次认识，记住了你的味道。</div>`}
+        </div>
+      </div>
+    </div>
+  `;
+}
 
 function dismissActiveCatPopover() {
   if (!ui.activeCatId) return;
@@ -8031,17 +8225,22 @@ function triggerCatPoseOverride(catId, pose, animKind, durationMs = 2800) {
           fallbackImg.classList.toggle('is-flipped', idleFlip);
         }
         wrap.dataset.curHeight = String(idleH);
+        wrap.dataset.curPose = idlePose;
+        wrap.dataset.curFlip = idleFlip ? '1' : '0';
         wrap.classList.remove('anim-cat-nuzzle', 'anim-cat-belly-soft', 'anim-cat-feed', 'pose-belly', 'pose-walk', 'pose-sit', 'pose-idle2');
         wrap.classList.add(`pose-${idlePose}`);
-        // If B1 popover is still open on this cat, reposition it smoothly so rising head never touches it!
+        // If floating orbs are still open on this cat, recenter cleanly over its restored idle head!
         if (ui.activeCatId === catId) {
           const openPop = appRoot?.querySelector(`.cat-action-popover[data-cat-id="${catId}"]`);
           if (openPop && !openPop.classList.contains('is-below')) {
-            const bottomY = Number(wrap.dataset.bottomY || 240);
-            const popH = Math.ceil(openPop.offsetHeight || 28);
+            const hp = getCatHeadPointPx(wrap, catId);
+            const popW = Math.ceil(openPop.offsetWidth || 84);
+            const popH = Math.ceil(openPop.offsetHeight || 31);
             const mNow = getStageMetrics();
             const minTop = mNow.skyPad + (stageWrapper?.classList?.contains('has-event-strip') ? 76 : 46);
-            const nextTop = Math.round(bottomY - idleH - popH - 9);
+            const nextLeft = Math.max(8, Math.min(414 - popW - 8, Math.round(hp.headX - popW / 2)));
+            const nextTop = Math.round(hp.headTopY - popH - 6);
+            openPop.style.left = `${nextLeft}px`;
             if (nextTop >= minTop) {
               openPop.style.top = `${nextTop}px`;
             }
@@ -8065,6 +8264,30 @@ function getLogicalObstacleRect(layer, selector) {
     r: (er.right - lr.left) / sc,
     b: (er.bottom - lr.top) / sc,
   };
+}
+
+function getTopUiObstacleRects(layer) {
+  const rects = [];
+  if (!layer) return rects;
+  const lr = layer.getBoundingClientRect();
+  if (!lr.width) return rects;
+  const sc = lr.width / 414 || 1;
+  const pushEl = (el) => {
+    if (!el) return;
+    const er = el.getBoundingClientRect();
+    if (!er.width || !er.height) return;
+    rects.push({
+      l: (er.left - lr.left) / sc,
+      t: (er.top - lr.top) / sc,
+      r: (er.right - lr.left) / sc,
+      b: (er.bottom - lr.top) / sc,
+    });
+  };
+  // Measure actual visible HUD pills/buttons instead of the full-width transparent .hud-top-row wrapper!
+  layer
+    .querySelectorAll('.hud-top-row button, .hud-top-row .hud-pill, .hud-top-row .pill-site-switch, .hud-top-row .hud-money-pill, .hud-top-row .hud-day-pill, .junkyard-event-strip')
+    .forEach(pushEl);
+  return rects;
 }
 
 function rectsOverlapPx(a, b, pad = 0) {
@@ -8100,7 +8323,7 @@ function formatCatReactionHtml(rawText) {
   return s;
 }
 
-function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, badgeText = '') {
+function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, opts = null) {
   // Keep at most ONE active reaction bubble on screen at a time so adjacent cats never overlap each other!
   Object.values(ui.catReactions || {}).forEach((r) => {
     if (r?.timerId) clearTimeout(r.timerId);
@@ -8110,13 +8333,38 @@ function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, badgeText
   if (!layer || !wrapEl) return;
   layer.querySelectorAll('.cat-reaction-bubble').forEach((b) => b.remove());
 
-  const cx = Number(wrapEl.dataset.cx || 207);
-  const bottomY = Number(wrapEl.dataset.bottomY || 240);
-  const topY = bottomY - Number(wrapEl.dataset.curHeight || 54);
+  const optObj = typeof opts === 'string' ? { badgeText: opts } : opts || {};
+  const meetName = optObj.meetName || '';
+  const badgeText = optObj.badgeText || '';
+  const aboveOrbs = !!optObj.aboveOrbs;
+
+  const hp = getCatHeadPointPx(wrapEl, catId);
+  const cx = hp.headX;
+  const bottomY = hp.bottomY;
+  let anchorTopY = hp.headTopY;
+  if (aboveOrbs) {
+    const openPop = layer.querySelector(`.cat-action-popover[data-cat-id="${catId}"]`);
+    if (openPop) {
+      const popTop = parseFloat(openPop.style.top);
+      if (Number.isFinite(popTop) && !openPop.classList.contains('is-below')) {
+        anchorTopY = popTop + 2;
+      }
+    }
+  }
+
   const b = document.createElement('div');
-  b.className = 'cat-reaction-bubble';
+  b.className = `cat-reaction-bubble${meetName ? ' is-first-meet' : ''}`;
   b.dataset.catId = catId;
-  b.innerHTML = `${badgeText ? `<div class="cat-react-badge">${badgeText}</div>` : ''}<div class="cat-react-text">${formatCatReactionHtml(text)}</div>`;
+  if (meetName) {
+    // Approved 1-A warm first-meet bubble
+    b.innerHTML = `
+      <div class="cat-react-badge is-meet">${CAT_HEART_SVG}<span>和「${meetName}」认识啦</span></div>
+      <div class="cat-react-text">${formatCatReactionHtml(text)}</div>
+      <div class="cat-react-meet-hint">已记入「猫友」手账</div>
+    `;
+  } else {
+    b.innerHTML = `${badgeText ? `<div class="cat-react-badge">${badgeText}</div>` : ''}<div class="cat-react-text">${formatCatReactionHtml(text)}</div>`;
+  }
   b.style.left = '207px';
   b.style.top = '120px';
   layer.appendChild(b);
@@ -8125,21 +8373,38 @@ function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, badgeText
   const bw = Math.ceil(b.offsetWidth || 168);
   const bh = Math.ceil(b.offsetHeight || 44);
   const m = getStageMetrics();
-  const evRect = getLogicalObstacleRect(layer, '.junkyard-event-strip');
-  const hudRect = getLogicalObstacleRect(layer, '.hud-top-row');
-  const minTopY = Math.max(
-    m.skyPad + 52,
-    hudRect ? Math.ceil(hudRect.b + 6) : 0,
-    evRect ? Math.ceil(evRect.b + 6) : 0
-  );
+  const topObstacles = getTopUiObstacleRects(layer);
+  const minScreenTop = 8;
   let clampedX = Math.max(10 + bw / 2, Math.min(404 - bw / 2, cx));
-  let placeBelow = topY - bh - 10 < minTopY;
+  const aboveTopY = Math.round(anchorTopY - 8);
+  const aboveRectAt = (xCenter) => ({
+    l: xCenter - bw / 2,
+    t: aboveTopY - bh,
+    r: xCenter + bw / 2,
+    b: aboveTopY,
+  });
+  let placeBelow = aboveTopY - bh < minScreenTop;
+  if (!placeBelow && topObstacles.length) {
+    const hit = topObstacles.find((obs) => rectsOverlapPx(aboveRectAt(clampedX), obs, 4));
+    if (hit) {
+      // If only grazing a left/right HUD pill in the open sky, gently nudge horizontally to stay ABOVE the cat!
+      const tryRight = Math.min(404 - bw / 2, Math.round(hit.r + 6 + bw / 2));
+      const tryLeft = Math.max(10 + bw / 2, Math.round(hit.l - 6 - bw / 2));
+      if (tryRight - cx <= 64 && !topObstacles.some((o) => rectsOverlapPx(aboveRectAt(tryRight), o, 4))) {
+        clampedX = tryRight;
+      } else if (cx - tryLeft <= 64 && !topObstacles.some((o) => rectsOverlapPx(aboveRectAt(tryLeft), o, 4))) {
+        clampedX = tryLeft;
+      } else {
+        placeBelow = true;
+      }
+    }
+  }
   // Never let below-placed reaction bubble collide with bottom bar or home lower panel!
   const maxBotY = state.screen === 'junkyard' ? m.stageH - 78 : m.skyPad + 364;
   if (placeBelow && bottomY + 8 + bh > maxBotY) {
     placeBelow = false;
   }
-  let topPx = placeBelow ? Math.round(bottomY + 8) : Math.round(topY - 10);
+  let topPx = placeBelow ? Math.round(bottomY + 8) : aboveTopY;
 
   // Avoid overlapping NPC Buyer speech bubble on Home Courtyard!
   const buyerBub = state.screen === 'home' ? getLogicalObstacleRect(layer, '.npc-bubble') : null;
@@ -8178,8 +8443,9 @@ function showCatReactionBubble(wrapEl, catId, text, durationMs = 2600, badgeText
 function spawnCatFloatParticles(wrapEl, kind = 'pet', affGainTone = '') {
   const layer = wrapEl?.closest('.screen-layer');
   if (!layer || !wrapEl) return;
-  const cx = Number(wrapEl.dataset.cx || 207);
-  const baseY = Number(wrapEl.dataset.bottomY || 240) - Number(wrapEl.dataset.curHeight || 42) - 4;
+  const hp = getCatHeadPointPx(wrapEl, wrapEl.dataset.catId);
+  const cx = hp.headX;
+  const baseY = hp.headTopY - 4;
   const count = kind === 'feed' ? 3 : 2;
   for (let i = 0; i < count; i++) {
     const p = document.createElement('div');
@@ -8219,20 +8485,22 @@ function applyInPlaceCatPose(wrapEl, catDef, poseKey, animClass, perch, sceneKin
     fallbackImg.classList.toggle('is-flipped', shouldFlip);
   }
   wrapEl.dataset.curHeight = String(nextH);
+  wrapEl.dataset.curPose = poseKey;
+  wrapEl.dataset.curFlip = shouldFlip ? '1' : '0';
   wrapEl.classList.remove('anim-cat-nuzzle', 'anim-cat-belly-soft', 'anim-cat-feed', 'pose-sit', 'pose-idle2', 'pose-walk', 'pose-belly');
   void wrapEl.offsetWidth;
   wrapEl.classList.add(`pose-${poseKey}`, animClass);
 }
 
 /**
- * B1 Minimalist Warm-Cream Storybook Micro-Bubble:
- * - Unmet stranger: ONLY tiny [Doodle Hand] [Doodle Blue Fish ¥1] (NO name, NO affinity!)
- * - Met cat: single compact row `Name ♥ X/10 | [Doodle Hand] [Doodle Blue Fish ¥1]` (color-coded green->yellow->orange->red)
+ * 26px Independent Floating Pastel Orbs (Plan I, ZERO outer capsule box, ZERO ¥1 clutter!)
+ * Anchored dead-center over the cat's actual head/ears across all 80 sprites & flips:
+ * - Unmet stranger: 2 symmetric orbs [Heart Pet] [Blue/Gray Fish]
+ * - Met cat: 3 arched orbs [Heart Pet] [Cat-Ear Profile Booklet (+5px arch)] [Blue/Gray Fish]
  */
 function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
   layer.querySelectorAll('.cat-action-popover').forEach((el) => el.remove());
   layer.querySelectorAll('.scene-cat-wrap.is-selected').forEach((el) => el.classList.remove('is-selected'));
-  // Dismiss any lingering reaction toast on the scene so the B1 micro-bubble stays crisp & never collides!
   layer.querySelectorAll('.cat-reaction-bubble').forEach((el) => el.remove());
   Object.values(ui.catReactions || {}).forEach((r) => {
     if (r?.timerId) clearTimeout(r.timerId);
@@ -8243,38 +8511,38 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
   wrapEl.classList.add('is-selected');
 
   const met = isCatMet(state, catDef.id);
-  const aff = getCatAffinity(state, catDef.id);
-  const tone = getCatAffinityTone(aff);
   const canFeed = canFeedCatToday(state, catDef.id);
   const curMoney = roundToTenth(state.money || 0);
   const canAfford = curMoney >= CAT_FEED_COST;
 
   const pop = document.createElement('div');
-  pop.className = `cat-action-popover ${met ? 'is-met-pill' : 'is-stranger-pill'}`;
+  pop.className = `cat-action-popover ${met ? 'is-met-arch' : 'is-stranger-pair'}`;
   pop.dataset.catId = catDef.id;
   pop.innerHTML = `
+    <button type="button" class="cat-orb-btn is-pet" id="btn-cat-pet" aria-label="摸摸头" title="摸摸头">
+      <span class="cat-orb-ic">${CAT_ORB_PET_SVG}</span>
+    </button>
     ${
       met
-        ? `<span class="cat-b1-meta"><span class="cat-b1-name">${catDef.name}</span><span class="cat-b1-score cat-aff-${tone}">${CAT_HEART_SVG}${aff}/${CAT_MAX_AFFINITY}</span></span><span class="cat-b1-sep"></span>`
+        ? `<button type="button" class="cat-orb-btn is-profile" id="btn-cat-profile" aria-label="查看${catDef.name}资料" title="查看${catDef.name}资料">
+            <span class="cat-orb-ic">${CAT_ORB_PROFILE_SVG}</span>
+          </button>`
         : ''
     }
-    <button type="button" class="cat-b1-act is-pet" id="btn-cat-pet" aria-label="摸摸头" title="摸摸头">
-      ${CAT_DOODLE_HAND_SVG}
-    </button>
-    <button type="button" class="cat-b1-act ${!canFeed ? 'is-done' : !canAfford ? 'is-fish is-poor' : 'is-fish'}" id="btn-cat-feed" aria-label="${canFeed ? '喂小鱼干' : '今日已喂饱'}" title="${canFeed ? `喂小鱼干 ¥${CAT_FEED_COST}` : '今日已喂饱'}">
-      ${canFeed ? `${CAT_DOODLE_FISH_SVG}<span class="cat-b1-yen">¥${CAT_FEED_COST}</span>` : `${CAT_DOODLE_BONE_SVG}<span class="cat-b1-done-tick">✓</span>`}
+    <button type="button" class="cat-orb-btn ${!canFeed ? 'is-done' : !canAfford ? 'is-fish is-poor' : 'is-fish'}" id="btn-cat-feed" aria-label="${canFeed ? '喂小鱼干' : '今天已投喂'}" title="${canFeed ? '喂小鱼干' : '今天已投喂'}">
+      <span class="cat-orb-ic is-fish-ic">${canFeed ? CAT_ORB_FISH_SVG : CAT_ORB_FISH_GRAY_SVG}</span>
     </button>
   `;
 
   layer.appendChild(pop);
-  // Use untransformed layout offsetWidth/offsetHeight (immune to entrance scale() animation & viewport zoom!)
-  const popW = Math.ceil(pop.offsetWidth || (met ? 132 : 76));
-  const popH = Math.ceil(pop.offsetHeight || 28);
-  const cx = Number(wrapEl.dataset.cx || 207);
-  const bottomY = Number(wrapEl.dataset.bottomY || 240);
-  const curH = Number(wrapEl.dataset.curHeight || 54);
+  const popW = Math.ceil(pop.offsetWidth || (met ? 84 : 60));
+  const popH = Math.ceil(pop.offsetHeight || (met ? 31 : 26));
+  const hp = getCatHeadPointPx(wrapEl, catDef.id);
+  const cx = hp.headX;
+  const bottomY = hp.bottomY;
+  const headTopY = hp.headTopY;
   const m = getStageMetrics();
-  let leftPx = Math.max(10, Math.min(414 - popW - 10, Math.round(cx - popW / 2)));
+  let leftPx = Math.max(8, Math.min(414 - popW - 8, Math.round(cx - popW / 2)));
   const evRect = getLogicalObstacleRect(layer, '.junkyard-event-strip');
   const hudRect = getLogicalObstacleRect(layer, '.hud-top-row');
   const minTop = Math.max(
@@ -8282,21 +8550,19 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
     hudRect ? Math.ceil(hudRect.b + 5) : 0,
     evRect ? Math.ceil(evRect.b + 5) : 0
   );
-  let placeBelow = bottomY - curH - popH - 10 < minTop;
-  let topPx = placeBelow ? Math.round(bottomY + 8) : Math.round(bottomY - curH - popH - 9);
+  let placeBelow = headTopY - popH - 6 < minTop;
+  let topPx = placeBelow ? Math.round(bottomY + 6) : Math.round(headTopY - popH - 6);
 
-  // On Home Courtyard, keep B1 bubble 100% clear of the NPC Buyer speech bubble (废品回收员)!
+  // On Home Courtyard, keep floating orbs 100% clear of the NPC Buyer speech bubble (废品回收员)!
   if (sceneKind === 'home' && layout?.buyerHere) {
     const buyerBub = getLogicalObstacleRect(layer, '.npc-bubble');
     if (buyerBub) {
       const popRect = { l: leftPx, t: topPx, r: leftPx + popW, b: topPx + popH };
       if (rectsOverlapPx(popRect, buyerBub, 3)) {
         const buyerMid = (buyerBub.l + buyerBub.r) / 2;
-        if (cx < buyerMid && buyerBub.l - 6 - popW >= 10) {
-          // Shift cleanly left of buyer speech bubble (e.g., home_wall_left)
+        if (cx < buyerMid && buyerBub.l - 6 - popW >= 8) {
           leftPx = Math.round(buyerBub.l - 6 - popW);
         } else if (buyerBub.t - 6 - popH >= minTop) {
-          // Lift cleanly above buyer speech bubble into open sky (e.g., home_pillar_right)
           placeBelow = false;
           topPx = Math.round(buyerBub.t - 6 - popH);
         }
@@ -8307,8 +8573,6 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
   pop.style.left = `${leftPx}px`;
   pop.style.top = `${topPx}px`;
   if (placeBelow) pop.classList.add('is-below');
-  const arrowOffset = Math.max(14, Math.min(popW - 14, Math.round(cx - leftPx)));
-  pop.style.setProperty('--pop-arrow-x', `${arrowOffset}px`);
 
   pop.querySelector('#btn-cat-pet').onclick = (ev) => {
     ev.stopPropagation();
@@ -8320,7 +8584,6 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
     playSfx('cat_purr');
 
     // Terrain-safe natural reaction: NEVER flip belly-up on walls/pillars OR tight bag-flanking corners!
-    // Belly-up ONLY on wide clean open ground once familiar (>=3) with smooth cross-dissolve; otherwise warm in-place nuzzle!
     const isTightSpot = perch.layer === 'wall' || perch.narrow || perch.kind === 'lower_corner';
     const allowBelly = !isTightSpot && res.isFamiliar;
     const idlePose = wrapEl.dataset.idlePose || 'sit';
@@ -8336,14 +8599,51 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
       wrapEl,
       catDef.id,
       res.line,
-      2600,
-      res.isNewMet ? `结识了「${catDef.name}」` : ''
+      res.isNewMet ? 3200 : 2600,
+      res.isNewMet ? { meetName: catDef.name } : null
     );
   };
 
+  const profBtn = pop.querySelector('#btn-cat-profile');
+  if (profBtn) {
+    profBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      dismissActiveCatPopover();
+      playSfx('click');
+      ui.modal = { type: 'catProfile', data: { catId: catDef.id } };
+      render();
+    };
+  }
+
   pop.querySelector('#btn-cat-feed').onclick = (ev) => {
     ev.stopPropagation();
-    const res = feedCatInState(state, catDef.id, sceneKind === 'home' ? 'home' : layout?.siteId || null);
+    const siteId = sceneKind === 'home' ? 'home' : layout?.siteId || null;
+    const csNow = ensureCatState(state);
+    // Case 1: Already fed today -> gentle warm bubble above open gray fish orb (NO confirm popup!)
+    if (!canFeedCatToday(state, catDef.id)) {
+      playSfx('click');
+      showCatReactionBubble(wrapEl, catDef.id, `今天已经投喂过${catDef.name}啦，明天再来吧~`, 2200, { aboveOrbs: true });
+      return;
+    }
+    // Case 2: Insufficient coins -> gentle warm bubble (NO confirm popup!)
+    if (roundToTenth(state.money || 0) < CAT_FEED_COST) {
+      playSfx('click');
+      showCatReactionBubble(wrapEl, catDef.id, '金币不够买小鱼干啦，卖点废品再来吧~', 2200, { aboveOrbs: true });
+      return;
+    }
+    // Case 3: Ask coin confirmation unless player checked "下次不再提示"
+    if (!csNow.skipFeedConfirm) {
+      dismissActiveCatPopover();
+      playSfx('click');
+      ui.modal = {
+        type: 'catFeedConfirm',
+        data: { catId: catDef.id, siteId, idlePose: wrapEl.dataset.idlePose || 'sit' },
+      };
+      render();
+      return;
+    }
+    // Case 4: Instant feed (skipFeedConfirm === true)
+    const res = feedCatInState(state, catDef.id, siteId);
     dismissActiveCatPopover();
     if (!res.ok) {
       playSfx('click');
@@ -8356,7 +8656,6 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
     if (moneyPill) {
       moneyPill.innerHTML = renderHudMoneyHtml(state.money);
     }
-    // Keep the cat's exact current natural posture (NO jarring loaf->standing teleport!) and play joyful in-place munching!
     const reactPose = wrapEl.dataset.idlePose || 'sit';
     triggerCatLivingReaction(catDef.id, 'eat', { idlePose: reactPose, durationSec: 2.3 });
     triggerCatPoseOverride(catDef.id, reactPose, 'feed', 2300);
@@ -8366,8 +8665,8 @@ function openCatActionPopover(layer, wrapEl, catDef, perch, sceneKind, layout) {
       wrapEl,
       catDef.id,
       res.line,
-      2800,
-      res.isNewMet ? `结识了「${catDef.name}」` : ''
+      res.isNewMet ? 3200 : 2800,
+      res.isNewMet ? { meetName: catDef.name } : null
     );
   };
 }
@@ -8497,6 +8796,8 @@ function mountSceneCats(layer, sceneKind, layout) {
     wrap.dataset.perchId = perch.id;
     wrap.dataset.idlePose = idlePose;
     wrap.dataset.idleFlip = idleFlip ? '1' : '0';
+    wrap.dataset.curPose = activePose;
+    wrap.dataset.curFlip = shouldFlip ? '1' : '0';
     wrap.dataset.jitter = String(jitter);
     wrap.dataset.idleHeight = String(idleBox.heightPx);
     wrap.dataset.curHeight = String(box.heightPx);
@@ -8690,64 +8991,13 @@ function renderCatFriendsHandbookTab(body, card) {
     body.appendChild(sec);
   }
 
-  // 《深宫曲》-Style Chronological Memory Card (Single Calm Sitting Photo + Timeline 相伴记事)
+  // Unified 3-A (No-Bio) Detailed Cat Profile Overlay inside 「猫友」 Handbook Tab!
   if (ui.catDiaryInspectId && CAT_BY_ID[ui.catDiaryInspectId] && cs.met[ui.catDiaryInspectId]) {
     const catDef = CAT_BY_ID[ui.catDiaryInspectId];
     const rec = cs.met[catDef.id];
-    const loc = LOCATIONS.find((l) => l.id === catDef.siteId) || LOCATIONS[0];
-    const aff = Math.max(0, Math.min(CAT_MAX_AFFINITY, rec.affinity || 0));
-    const tone = getCatAffinityTone(aff);
-    const pct = Math.round((aff / CAT_MAX_AFFINITY) * 100);
-    const logs = Array.isArray(rec.logs) ? rec.logs : [];
-
-    const logsHtml = logs
-      .map((lg) => {
-        const isGift = lg.kind === 'gift_warm' || lg.kind === 'gift_item';
-        const isMile = lg.kind === 'familiar';
-        const dayStr = `第 ${lg.day} 天${lg.tod ? ` ${lg.tod}` : ''}`;
-        return `
-          <div class="cat-chron-row ${isGift ? 'is-gift' : isMile ? 'is-mile' : ''}">
-            <div class="cat-chron-main">
-              <div class="cat-chron-day">${dayStr}</div>
-              <div class="cat-chron-txt">${lg.text}</div>
-            </div>
-            ${lg.icon ? `<img draggable="false" class="cat-chron-icon" src="${lg.icon}" alt="" />` : ''}
-          </div>
-        `;
-      })
-      .join('');
-
     const detailOv = document.createElement('div');
     detailOv.className = 'comp-detail-overlay';
-    detailOv.innerHTML = `
-      <div class="comp-detail-card cat-detail-card" role="dialog" aria-modal="true">
-        <div class="sb-head tone-mint">
-          <div class="sb-head-left">
-            <span class="sb-title">猫友记事</span>
-          </div>
-          <button class="modal-close-btn" id="btn-close-cat-detail" title="关闭">${SB_ICONS.closeX}</button>
-        </div>
-        <div class="comp-detail-body cat-chron-body">
-          <div class="cat-chron-hero">
-            <img draggable="false" class="cat-chron-photo" src="${catDef.sprites.sit}" alt="${catDef.name}" />
-            <div class="cat-chron-meta">
-              <div class="cat-chron-name-row">
-                <span class="cat-chron-name">${catDef.name}</span>
-                <span class="cat-flat-score cat-aff-${tone}" style="font-size:13px;">${CAT_HEART_SVG}${aff} / ${CAT_MAX_AFFINITY}</span>
-              </div>
-              <div class="cat-chron-loc">常出没于 · ${loc.name}</div>
-              <div class="cat-flat-track" style="height:6px;"><i class="cat-aff-bg-${tone}" style="width:${pct}%;"></i></div>
-            </div>
-          </div>
-          <div class="cat-chron-sec-title">相伴记事</div>
-          <div class="cat-chron-scroll">
-            <div class="cat-chron-list">
-              ${logsHtml || `<div class="cat-chron-empty">第 ${rec.metDay} 天在${loc.name}初次相识。</div>`}
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
+    detailOv.innerHTML = buildCatProfileCardHtml(catDef, rec, 'btn-close-cat-detail');
     card.appendChild(detailOv);
     const closeDetail = () => {
       ui.catDiaryInspectId = null;

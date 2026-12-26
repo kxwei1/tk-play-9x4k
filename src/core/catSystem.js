@@ -7,8 +7,8 @@
 // - Chronological 《深宫曲》-style per-cat memory log (相伴记事)
 // - Strictly ZERO garbage-pile / floating perches across all 11 scenes (solid ledges + multi-zone clean ground)
 
-import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=177';
-import { CAT_RIG_DATA } from './catRigData.js?v=177';
+import { ASSET_VER, LOCATIONS, ITEMS } from './gameConfig.js?v=178';
+import { CAT_RIG_DATA } from './catRigData.js?v=178';
 
 export const CAT_FEED_COST = 1; // Strictly fixed ¥1 dried fish — NEVER scales with level!
 export const CAT_MAX_AFFINITY = 10;
@@ -66,16 +66,20 @@ export const CAT_WARM_GIFTS = [
 export const WARM_GIFT_BY_ID = Object.fromEntries(CAT_WARM_GIFTS.map((g) => [g.id, g]));
 
 export const CAT_ROSTER = [
-  // Lv.1 老居民楼 — 定制真猫「小满」&「大福」
+  // Lv.1 老居民楼
   {
     id: 'xiaoman',
     num: 1,
     name: '小满',
     siteId: 'residential',
+    gender: 'female',
+    age: 2,
+    neutered: true,
+    trait: '粘人精',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('xiaoman'),
-    shyPetLines: ['小满歪头闻了闻你的指尖，轻轻摇了摇尾巴~', '小满微眯起眼，似乎并不讨厌你的抚摸~'],
+    shyPetLines: ['小满歪头闻了闻你的指尖，轻轻摇了摇尾巴~', '小满微眯起眼，开心地蹭了蹭你的手心~'],
     petLines: ['呼噜呼噜~ 小满舒服得直蹭你的掌心！', '小满开心得尾巴卷成了小问号~'],
     feedLines: ['小满开心地吃掉小鱼干，轻轻蹭了蹭你~', '小满眯眼朝你喵了一声，记住了你的味道~'],
   },
@@ -84,6 +88,10 @@ export const CAT_ROSTER = [
     num: 2,
     name: '大福',
     siteId: 'residential',
+    gender: 'male',
+    age: 3,
+    neutered: true,
+    trait: '开朗活泼',
     sizeScale: 1.01,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('dafu'),
@@ -97,18 +105,26 @@ export const CAT_ROSTER = [
     num: 3,
     name: '警长',
     siteId: 'university',
+    gender: 'male',
+    age: 3,
+    neutered: true,
+    trait: '热心小太阳',
     sizeScale: 1.0,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('jingzhang'),
-    shyPetLines: ['严肃的警长警惕地闻了闻你的手，勉强准你摸一下~', '警长绷着脸让你顺了顺脑袋，耳朵悄悄向后折~'],
-    petLines: ['警长喉咙里发出稳稳的呼噜声，默许你继续撸~', '平时严肃的警长一被摸头，瞬间眯起眼来！'],
-    feedLines: ['警长干脆利落地吃掉小鱼干，朝你点了点头！', '警长晃着尾巴，悄悄记住了你的好~'],
+    shyPetLines: ['精神抖擞的警长凑过来闻了闻，乖乖让你摸了摸头~', '警长神气地坐直身子让你顺毛，耳朵开心抖了抖~'],
+    petLines: ['警长喉咙里发出稳稳的呼噜声，超享受你顺毛~', '巡逻完的警长一被摸头，瞬间眯起笑眼来！'],
+    feedLines: ['警长干脆利落地吃掉小鱼干，朝你满意点了点头！', '警长晃着尾巴，开心地记住了你的好~'],
   },
   {
     id: 'danhuang',
     num: 4,
     name: '蛋黄',
     siteId: 'university',
+    gender: 'male',
+    age: 2,
+    neutered: true,
+    trait: '元气干饭王',
     sizeScale: 1.04,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('danhuang'),
@@ -122,6 +138,10 @@ export const CAT_ROSTER = [
     num: 5,
     name: '招财',
     siteId: 'commercial',
+    gender: 'male',
+    age: 2,
+    neutered: true,
+    trait: '爱笑社牛',
     sizeScale: 1.03,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('zhaocai'),
@@ -134,6 +154,10 @@ export const CAT_ROSTER = [
     num: 6,
     name: '奥利奥',
     siteId: 'commercial',
+    gender: 'male',
+    age: 1,
+    neutered: true,
+    trait: '精力小马达',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('aoliao'),
@@ -147,6 +171,10 @@ export const CAT_ROSTER = [
     num: 7,
     name: '小八',
     siteId: 'toyfactory',
+    gender: 'female',
+    age: 1,
+    neutered: true,
+    trait: '软萌爱撒娇',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('xiaoba'),
@@ -159,6 +187,10 @@ export const CAT_ROSTER = [
     num: 8,
     name: '奶糖',
     siteId: 'toyfactory',
+    gender: 'female',
+    age: 2,
+    neutered: true,
+    trait: '温柔爱蹭',
     sizeScale: 0.98,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('naitang'),
@@ -172,11 +204,15 @@ export const CAT_ROSTER = [
     num: 9,
     name: '芝麻',
     siteId: 'techpark',
+    gender: 'male',
+    age: 2,
+    neutered: true,
+    trait: '乖巧呼噜精',
     sizeScale: 1.0,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('zhima'),
-    shyPetLines: ['高冷的芝麻瞥了你一眼，默认允许你顺两下毛~', '芝麻轻轻甩着尾巴，慢条斯理地享受摸头~'],
-    petLines: ['芝麻眯起绿眼睛，喉咙里咕噜咕噜响个不停~', '平时酷酷的芝麻被你一摸就彻底放松啦！'],
+    shyPetLines: ['乖巧的芝麻轻轻靠过来，开心地让你顺了两下毛~', '芝麻轻轻甩着尾巴，慢条斯理地享受摸头~'],
+    petLines: ['芝麻眯起绿眼睛，喉咙里咕噜咕噜响个不停~', '芝麻被你一摸就直往手心蹭，呼噜声软绵绵的！'],
     feedLines: ['芝麻利落地吃掉小鱼干，尾巴高高翘起表示满意！', '芝麻友好地用脸颊蹭了蹭你表示感谢~'],
   },
   {
@@ -184,6 +220,10 @@ export const CAT_ROSTER = [
     num: 10,
     name: '半半',
     siteId: 'techpark',
+    gender: 'female',
+    age: 2,
+    neutered: true,
+    trait: '好奇宝宝',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('banban'),
@@ -197,10 +237,14 @@ export const CAT_ROSTER = [
     num: 11,
     name: '墨墨',
     siteId: 'kiln',
+    gender: 'male',
+    age: 3,
+    neutered: true,
+    trait: '温润暖男',
     sizeScale: 1.01,
     idle2Kind: 'lick',
     sprites: makeCatSprites('momo'),
-    shyPetLines: ['端庄的墨墨优雅低下头，准你轻轻顺毛~', '墨墨慢悠悠眨了眨眼，自带午后的慵懒劲儿~'],
+    shyPetLines: ['温柔的墨墨乖巧低下头，开心地让你轻轻顺毛~', '墨墨慢悠悠眨了眨眼，自带午后的慵懒暖意~'],
     petLines: ['墨墨慢悠悠眯眼打呼噜，温柔又舒心~', '墨墨轻蹭着你的手心，一副很信赖你的模样~'],
     feedLines: ['墨墨优雅地吃完小鱼干，朝你轻点了点头！', '墨墨甩甩乌黑尾巴，满眼欢喜地望着你~'],
   },
@@ -209,6 +253,10 @@ export const CAT_ROSTER = [
     num: 12,
     name: '曲奇',
     siteId: 'kiln',
+    gender: 'female',
+    age: 2,
+    neutered: true,
+    trait: '软乎乎贴贴怪',
     sizeScale: 1.0,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('quqi'),
@@ -222,6 +270,10 @@ export const CAT_ROSTER = [
     num: 13,
     name: '花卷',
     siteId: 'apartment',
+    gender: 'female',
+    age: 2,
+    neutered: true,
+    trait: '甜妹撒娇精',
     sizeScale: 0.99,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('huajuan'),
@@ -234,6 +286,10 @@ export const CAT_ROSTER = [
     num: 14,
     name: '踏雪',
     siteId: 'apartment',
+    gender: 'male',
+    age: 1,
+    neutered: true,
+    trait: '欢脱小话痨',
     sizeScale: 1.0,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('taxue'),
@@ -247,6 +303,10 @@ export const CAT_ROSTER = [
     num: 15,
     name: '煤球',
     siteId: 'filmstudio',
+    gender: 'male',
+    age: 2,
+    neutered: true,
+    trait: '热情粘人包',
     sizeScale: 1.01,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('meiqiu'),
@@ -259,6 +319,10 @@ export const CAT_ROSTER = [
     num: 16,
     name: '汤圆',
     siteId: 'filmstudio',
+    gender: 'female',
+    age: 1,
+    neutered: true,
+    trait: '软糯小甜心',
     sizeScale: 0.98,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('tangyuan'),
@@ -272,6 +336,10 @@ export const CAT_ROSTER = [
     num: 17,
     name: '虎子',
     siteId: 'woodshop',
+    gender: 'male',
+    age: 4,
+    neutered: true,
+    trait: '憨厚大暖哥',
     sizeScale: 1.02,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('huzi'),
@@ -284,6 +352,10 @@ export const CAT_ROSTER = [
     num: 18,
     name: '毛球',
     siteId: 'woodshop',
+    gender: 'female',
+    age: 2,
+    neutered: true,
+    trait: '温柔小团子',
     sizeScale: 1.04,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('maoqiu'),
@@ -297,6 +369,10 @@ export const CAT_ROSTER = [
     num: 19,
     name: '雪球',
     siteId: 'villa',
+    gender: 'female',
+    age: 3,
+    neutered: true,
+    trait: '乖巧小天使',
     sizeScale: 1.02,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('xueqiu'),
@@ -309,6 +385,10 @@ export const CAT_ROSTER = [
     num: 20,
     name: '元宝',
     siteId: 'villa',
+    gender: 'male',
+    age: 3,
+    neutered: true,
+    trait: '乐天小福星',
     sizeScale: 1.04,
     idle2Kind: 'loaf',
     sprites: makeCatSprites('yuanbao'),
@@ -650,6 +730,7 @@ export function createDefaultCatState() {
     totalFeedsEver: 0,
     totalGiftsReceived: 0,
     firstUnlockSeen: false,
+    skipFeedConfirm: false,
   };
 }
 
@@ -794,6 +875,7 @@ export function ensureCatState(state) {
   c.totalFeedsEver = Number.isFinite(Number(c.totalFeedsEver)) && Number(c.totalFeedsEver) >= 0 ? Math.floor(Number(c.totalFeedsEver)) : 0;
   c.totalGiftsReceived = Number.isFinite(Number(c.totalGiftsReceived)) && Number(c.totalGiftsReceived) >= 0 ? Math.floor(Number(c.totalGiftsReceived)) : 0;
   c.firstUnlockSeen = !!c.firstUnlockSeen;
+  c.skipFeedConfirm = !!c.skipFeedConfirm;
   return c;
 }
 
@@ -1127,7 +1209,7 @@ export function ensureCourtyardCats(state, { buyerHere = false, overflowCompact 
   if (eligibleIdx >= 0) {
     const [pg] = cs.pendingGifts.splice(eligibleIdx, 1);
     const gift = pg.preRolledGift || buildGratitudeGiftForCat(state, pg.catId, pg.fromSiteId, rng);
-    const prefIds = ['home_gate_front', 'home_yard_center', 'home_yard_left', 'home_wall_left', 'home_pillar_right', 'home_gate_pillar_r'];
+    const prefIds = ['home_gate_front', 'home_yard_center', 'home_yard_left', 'home_wall_left', 'home_pillar_right'];
     const perch = prefIds.map((id) => poolPerches.find((p) => p.id === id)).find(Boolean) || poolPerches[0];
     if (perch) {
       usedCatIds.add(pg.catId);
@@ -1309,11 +1391,11 @@ export function feedCatInState(state, catId, fromSiteId = null, rng = Math.rando
   const curDay = state.day || 1;
   const existing = cs.met[catId];
   if (existing && existing.lastFedDay === curDay) {
-    return { ok: false, reason: 'already_fed_today', line: `${catDef.name}今天吃饱小鱼干啦，正满足打呼噜呢~` };
+    return { ok: false, reason: 'already_fed_today', line: `今天已经投喂过${catDef.name}啦，明天再来吧~` };
   }
   const curMoney = Math.round(((state.money || 0) + 1e-9) * 10) / 10;
   if (curMoney < CAT_FEED_COST) {
-    return { ok: false, reason: 'not_enough_money', line: `钱包还差一点，攒够 ¥${CAT_FEED_COST} 就能买小鱼干啦~` };
+    return { ok: false, reason: 'not_enough_money', line: '金币不够买小鱼干啦，卖点废品再来吧~' };
   }
 
   state.money = Math.max(0, Math.round(((curMoney - CAT_FEED_COST) + 1e-9) * 10) / 10);
